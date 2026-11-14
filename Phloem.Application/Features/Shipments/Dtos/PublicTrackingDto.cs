@@ -1,4 +1,4 @@
-using Phloem.Domain.Entities;
+﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 
 namespace Phloem.Application.Features.Shipments.Dtos;
@@ -15,6 +15,8 @@ namespace Phloem.Application.Features.Shipments.Dtos;
 /// <param name="EstimatedArrivalFrom">Earliest expected arrival; null until it's in transit.</param>
 /// <param name="EstimatedArrivalTo">Latest expected arrival; null until it's in transit.</param>
 /// <param name="Timeline">Steps and times only (no notes), oldest first.</param>
+/// <param name="Delivery">To the door or collect from our hub.</param>
+/// <param name="IsReadyToCollect">Waiting at our hub for the recipient ("Ready to collect").</param>
 public sealed record PublicTrackingDto(
     string TrackingNumber,
     Country FromCountry,
@@ -23,7 +25,9 @@ public sealed record PublicTrackingDto(
     ShipmentStatus Status,
     DateOnly? EstimatedArrivalFrom,
     DateOnly? EstimatedArrivalTo,
-    IReadOnlyList<ShipmentEventDto> Timeline)
+    IReadOnlyList<ShipmentEventDto> Timeline,
+    ParcelDelivery Delivery,
+    bool IsReadyToCollect)
 {
     /// <summary>Maps only the safe, public parts of a shipment.</summary>
     /// <param name="s">The shipment (with timeline).</param>
@@ -36,5 +40,7 @@ public sealed record PublicTrackingDto(
         s.Status,
         s.EstimatedArrival?.From,
         s.EstimatedArrival?.To,
-        s.Timeline.Select(ShipmentEventDto.WithoutNote).ToList());
+        s.Timeline.Select(ShipmentEventDto.WithoutNote).ToList(),
+        s.Delivery,
+        s.IsReadyToCollect);
 }

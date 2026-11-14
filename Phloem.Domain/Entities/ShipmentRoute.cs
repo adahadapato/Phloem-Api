@@ -1,4 +1,5 @@
 ﻿using Phloem.Domain.Enums;
+using Phloem.Domain.Models;
 using Phloem.Domain.Shared.Errors;
 using Phloem.Domain.Shared.Results;
 
@@ -11,9 +12,11 @@ namespace Phloem.Domain.Entities;
 /// <remarks>
 /// <para><b>Routes are data:</b> adding Ghana ⇄ Nigeria later is just a new route, no code change.
 /// UK → Ghana and Ghana → UK are two separate routes (prices and hubs differ).</para>
-/// <para><b>Price</b> = base charge + price per kg × chargeable weight, where chargeable weight is the
-/// weight ROUNDED UP to the next <see cref="WeightStepKg"/> (7.2 kg → 7.5 kg). All amounts are in the
-/// ORIGIN country's currency, because the sender pays where the parcel is dropped off.</para>
+/// <para><b>Price</b> (see <see cref="Quote"/>) = base charge + price per kg × chargeable weight, plus the
+/// fragile charge, the home pickup charge and the destination zone's door delivery charge when they apply.
+/// Each box is charged as the HIGHER of its real weight and its volume weight (L × W × H ÷ <see cref="VolumeDivisor"/>),
+/// ROUNDED UP to the next <see cref="WeightStepKg"/> (7.2 kg → 7.5 kg). All amounts are in the
+/// ORIGIN country's currency, because the sender pays where the parcel is handed over.</para>
 /// <para>A new route starts switched OFF, so the admin can add rates before customers see it.
 /// A speed with no rate isn't offered on the route.</para>
 /// <para>Bad input (same country twice, blank hub address, negative amounts) is checked by validators
@@ -22,7 +25,7 @@ namespace Phloem.Domain.Entities;
 public class ShipmentRoute : Entity<Guid>
 {
     /// <summary>Weights are rounded UP to a multiple of this before pricing (courier practice).</summary>
-    public const decimal WeightStepKg = 0.5m;
+    public const decimal WeightStepKg = ParcelBox.WeightStepKg;
 
     /// <summary>Longest drop-off hub address.</summary>
     public const int DropOffAddressMaxLength = 300;
@@ -30,7 +33,17 @@ public class ShipmentRoute : Entity<Guid>
     /// <summary>Longest opening-hours text, e.g. "Mon–Sat, 9am–6pm".</summary>
     public const int DropOffHoursMaxLength = 200;
 
+    /// <summary>The usual air-freight divisor: L × W × H (cm) ÷ 5000 = volume weight (kg).</summary>
+    public const int DefaultVolumeDivisor = 5000;
+
+    /// <summary>Smallest divisor an admin can set (smaller = big boxes cost more).</summary>
+    public const int MinVolumeDivisor = 1000;
+
+    /// <summary>Largest divisor an admin can set.</summary>
+    public const int MaxVolumeDivisor = 10000;
+
     private readonly List<ShipmentRate> _rates = new();
+    private readonly List<ShipmentZoneCharge> _zoneCharges = new();
 
     /// <summary>Required by EF Core.</summary>
     protected ShipmentRoute() { }
@@ -41,6 +54,7 @@ public class ShipmentRoute : Entity<Guid>
         FromCountry = fromCountry;
         ToCountry = toCountry;
         IsActive = false;
+        VolumeDivisor = DefaultVolumeDivisor;
         SetDropOff(dropOffAddress, dropOffHours);
     }
 
@@ -64,6 +78,32 @@ public class ShipmentRoute : Entity<Guid>
 
     /// <summary>The price for each offered speed.</summary>
     public virtual IReadOnlyCollection<ShipmentRate> Rates => _rates.AsReadOnly();
+
+    // ---------- Parcel options (admin) ----------
+
+    /// <summary>L × W × H (cm) ÷ this = a box's volume weight (kg). Usually 5000.</summary>
+    public int VolumeDivisor { get; private set; }
+
+    /// <summary>Added when the sender ticks "Fragile: handle with care" (0 = free).</summary>
+    public decimal FragileCharge { get; private set; }
+
+    /// <summary>Added for home pickup; null = home pickup isn't offered on this route.</summary>
+    public decimal? HomePickupCharge { get; private set; }
+
+    /// <summary>Destination hub where recipients can collect parcels; null = collection isn't offered.</summary>
+    public string? CollectionHubAddress { get; private set; }
+
+    /// <summary>The collection hub's opening hours; null when there is no collection hub.</summary>
+    public string? CollectionHubHours { get; private set; }
+
+    /// <summary>Door delivery charge per zone of the destination country.</summary>
+    public virtual IReadOnlyCollection<ShipmentZoneCharge> ZoneCharges => _zoneCharges.AsReadOnly();
+
+    /// <summary>Can senders ask us to collect from their home?</summary>
+    public bool OffersHomePickup => HomePickupCharge is not null;
+
+    /// <summary>Can recipients collect from our destination hub?</summary>
+    public bool OffersHubCollection => CollectionHubAddress is not null;
 
     // =====================================================================
     // Admin
@@ -125,6 +165,71 @@ public class ShipmentRoute : Entity<Guid>
     /// <summary>Switches the route off. Existing shipments carry on; no new bookings.</summary>
     public void Deactivate() => IsActive = false;
 
+    /// <summary>Admin → Routes: size divisor, fragile charge and home pickup.</summary>
+    /// <param name="volumeDivisor"><see cref="MinVolumeDivisor"/>–<see cref="MaxVolumeDivisor"/> (usually 5000).</param>
+    /// <param name="fragileCharge">0 or more.</param>
+    /// <param name="homePickupCharge">0 or more; null switches home pickup off.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A figure outside its limits.</exception>
+    public void SetParcelOptions(int volumeDivisor, decimal fragileCharge, decimal? homePickupCharge)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(volumeDivisor, MinVolumeDivisor);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(volumeDivisor, MaxVolumeDivisor);
+        ArgumentOutOfRangeException.ThrowIfNegative(fragileCharge);
+        if (homePickupCharge is not null) ArgumentOutOfRangeException.ThrowIfNegative(homePickupCharge.Value);
+
+        VolumeDivisor = volumeDivisor;
+        FragileCharge = decimal.Round(fragileCharge, 2, MidpointRounding.AwayFromZero);
+        HomePickupCharge = homePickupCharge is null ? null : decimal.Round(homePickupCharge.Value, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>Admin → Routes: the destination hub where recipients can collect. Both blank = no collection.</summary>
+    /// <param name="address">The hub's address, or null/blank.</param>
+    /// <param name="hours">Its opening hours, or null/blank.</param>
+    /// <exception cref="ArgumentException">Only one of the two given.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Text too long.</exception>
+    public void SetCollectionHub(string? address, string? hours)
+    {
+        var noAddress = string.IsNullOrWhiteSpace(address);
+        var noHours = string.IsNullOrWhiteSpace(hours);
+        if (noAddress && noHours)
+        {
+            CollectionHubAddress = null;
+            CollectionHubHours = null;
+            return;
+        }
+        if (noAddress || noHours)
+            throw new ArgumentException("Give the collection hub's address AND opening hours, or neither.", nameof(address));
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(address!.Trim().Length, DropOffAddressMaxLength, nameof(address));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(hours!.Trim().Length, DropOffHoursMaxLength, nameof(hours));
+        CollectionHubAddress = address.Trim();
+        CollectionHubHours = hours.Trim();
+    }
+
+    /// <summary>Admin → Routes: the door delivery charge for a zone of the destination country.</summary>
+    /// <param name="zone">A zone in <see cref="ToCountry"/>.</param>
+    /// <param name="doorDeliveryCharge">0 or more.</param>
+    /// <returns>Success; or <see cref="LocationErrors.ZoneNotOnRoute"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Negative charge.</exception>
+    public Result SetZoneCharge(DeliveryZone zone, decimal doorDeliveryCharge)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        ArgumentOutOfRangeException.ThrowIfNegative(doorDeliveryCharge);
+        if (zone.Country != ToCountry) return LocationErrors.ZoneNotOnRoute;
+
+        var existing = _zoneCharges.FirstOrDefault(c => c.DeliveryZoneId == zone.Id);
+        if (existing is null) _zoneCharges.Add(new ShipmentZoneCharge(Id, zone.Id, doorDeliveryCharge));
+        else existing.Update(doorDeliveryCharge);
+        return Result.Success();
+    }
+
+    /// <summary>Admin → Routes: removes a zone's charge (door delivery there then costs nothing extra).</summary>
+    public void RemoveZoneCharge(Guid deliveryZoneId)
+    {
+        var existing = _zoneCharges.FirstOrDefault(c => c.DeliveryZoneId == deliveryZoneId);
+        if (existing is not null) _zoneCharges.Remove(existing);
+    }
+
     // =====================================================================
     // Pricing
     // =====================================================================
@@ -133,27 +238,67 @@ public class ShipmentRoute : Entity<Guid>
     /// <param name="speed">The speed.</param>
     public bool Offers(DeliverySpeed speed) => _rates.Any(r => r.Speed == speed);
 
-    /// <summary>The weight that is charged: rounded UP to the next <see cref="WeightStepKg"/>.</summary>
-    /// <param name="weightKg">The (estimated or weighed) weight in kg.</param>
-    public static decimal ChargeableWeight(decimal weightKg) =>
-        Math.Ceiling(weightKg / WeightStepKg) * WeightStepKg;
+    /// <summary>A weight ROUNDED UP to the next <see cref="WeightStepKg"/>.</summary>
+    /// <param name="weightKg">A weight in kg.</param>
+    public static decimal ChargeableWeight(decimal weightKg) => ParcelBox.RoundUp(weightKg);
 
-    /// <summary>The price for a parcel of this weight at this speed.</summary>
-    /// <param name="speed">The chosen speed.</param>
-    /// <param name="weightKg">Weight in kg; more than 0.</param>
-    /// <returns>The price; or <see cref="ShipmentErrors.RouteNotAvailable"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">Weight 0 or less (the validator checks first).</exception>
-    public Result<decimal> PriceFor(DeliverySpeed speed, decimal weightKg)
+    /// <summary>The door delivery charge for a zone (0 for no zone, or a zone without a charge).</summary>
+    public decimal DoorDeliveryChargeFor(Guid? deliveryZoneId) =>
+        deliveryZoneId is null ? 0m
+            : _zoneCharges.FirstOrDefault(c => c.DeliveryZoneId == deliveryZoneId)?.DoorDeliveryCharge ?? 0m;
+
+    /// <summary>"Send a parcel" → the price, part by part, for these boxes and choices. The route must be ON.</summary>
+    /// <param name="boxes">1 to <see cref="ParcelBox.MaxLines"/> box lines.</param>
+    /// <param name="options">Speed, fragile, hand-over, delivery and zone.</param>
+    /// <returns>
+    /// The breakdown; or <see cref="ShipmentErrors.RouteNotAvailable"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>,
+    /// <see cref="ShipmentErrors.NoBoxes"/>, <see cref="ShipmentErrors.TooHeavy"/>,
+    /// <see cref="ShipmentErrors.HomePickupNotOffered"/>, <see cref="ShipmentErrors.HubCollectionNotOffered"/>.
+    /// </returns>
+    /// <exception cref="ArgumentException">A box outside its limits, or too many lines (validators check first).</exception>
+    public Result<ParcelPriceBreakdown> Quote(IEnumerable<ParcelBox> boxes, ParcelOptions options)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(weightKg);
-
         if (!IsActive) return ShipmentErrors.RouteNotAvailable;
+        return Price(boxes, options);
+    }
 
-        var rate = _rates.FirstOrDefault(r => r.Speed == speed);
-        if (rate is null) return ShipmentErrors.SpeedNotOffered(speed);
+    /// <summary>
+    /// The price with today's charges, whether or not the route is ON (used at the hub: the parcel is already there).
+    /// </summary>
+    /// <inheritdoc cref="Quote"/>
+    internal Result<ParcelPriceBreakdown> Price(IEnumerable<ParcelBox> boxes, ParcelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(boxes);
+        ArgumentNullException.ThrowIfNull(options);
 
-        var price = rate.BaseCharge + rate.PricePerKg * ChargeableWeight(weightKg);
-        return decimal.Round(price, 2, MidpointRounding.AwayFromZero);
+        var lines = boxes.ToList();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lines.Count, ParcelBox.MaxLines, nameof(boxes));
+        foreach (var box in lines) box.EnsureValid();
+
+        if (lines.Count == 0) return ShipmentErrors.NoBoxes;
+
+        var rate = _rates.FirstOrDefault(r => r.Speed == options.Speed);
+        if (rate is null) return ShipmentErrors.SpeedNotOffered(options.Speed);
+
+        if (options.HandOver == ParcelHandOver.HomePickup && !OffersHomePickup) return ShipmentErrors.HomePickupNotOffered;
+        if (options.Delivery == ParcelDelivery.CollectFromHub && !OffersHubCollection) return ShipmentErrors.HubCollectionNotOffered;
+
+        var totalWeight = lines.Sum(b => b.TotalWeightKg);
+        if (totalWeight > Shipment.MaxWeightKg) return ShipmentErrors.TooHeavy;
+
+        var charges = lines
+            .Select(b => new ParcelBoxCharge(b.WeightKg, b.VolumeWeightKg(VolumeDivisor), b.ChargeableWeightKgEach(VolumeDivisor),
+                                             b.Quantity, b.ChargeableWeightKg(VolumeDivisor)))
+            .ToList();
+        var chargeable = charges.Sum(c => c.ChargeableWeightKg);
+
+        var freight = decimal.Round(rate.BaseCharge + rate.PricePerKg * chargeable, 2, MidpointRounding.AwayFromZero);
+        var fragile = options.IsFragile ? FragileCharge : 0m;
+        var pickup = options.HandOver == ParcelHandOver.HomePickup ? HomePickupCharge!.Value : 0m;
+        var door = options.Delivery == ParcelDelivery.ToDoor ? DoorDeliveryChargeFor(options.DeliveryZoneId) : 0m;
+
+        return new ParcelPriceBreakdown(Currency, charges, totalWeight, chargeable, rate.BaseCharge, rate.PricePerKg,
+                                        freight, fragile, pickup, door, rate.MinTransitDays, rate.MaxTransitDays);
     }
 
     /// <exception cref="ArgumentException">Blank text.</exception>

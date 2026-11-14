@@ -1,3 +1,5 @@
+﻿using Phloem.Presentation.Endpoints.Locations;
+using Phloem.Application.Features.Locations.Queries;
 using Phloem.Application.Features.Accounts.Commands;
 using Phloem.Application.Features.Accounts.Dtos;
 using Phloem.Application.Features.Auth.Commands;
@@ -141,15 +143,25 @@ internal static class RequestExamples
 
         // ───────────────────────────── 8. Shipments ─────────────────────────────
         [typeof(GetShipmentQuoteQuery)] = new GetShipmentQuoteQuery(
-            Country.Ghana, Country.UnitedKingdom, DeliverySpeed.Standard, EstimatedWeightKg: 4.5m),
+            Country.UnitedKingdom, Country.Nigeria, DeliverySpeed.Standard,
+            Boxes: [new ParcelBoxInputDto(12m, 60m, 40m, 40m, Quantity: 2)],
+            IsFragile: true, HandOver: ParcelHandOver.HomePickup, Delivery: ParcelDelivery.ToDoor),
         [typeof(BookShipmentCommand)] = new BookShipmentCommand(
             Country.Ghana, Country.UnitedKingdom, SenderPhone: "+233245550192",
             RecipientName: "Adjoa Boateng", RecipientPhone: "+447700900123",
             RecipientAddressLine: "14 Elm Road", RecipientCity: "Manchester", RecipientRegionOrPostcode: "M14 5RB",
             Items: [new ShipmentItemInputDto(ShipmentItemCategory.PackagedFood, "Gari (1 kg bags)", 3, 40m),
                     new ShipmentItemInputDto(ShipmentItemCategory.PackagedFood, "Shito (jar)", 2, 35m)],
-            DeliverySpeed.Standard, EstimatedWeightKg: 4.5m, ConfirmedNoProhibitedItems: true, AcceptedTerms: true),
-        [typeof(ShipmentEndpoints.ReceiveRequest)] = new ShipmentEndpoints.ReceiveRequest(WeighedWeightKg: 4.6m),
+            DeliverySpeed.Standard, EstimatedWeightKg: null, ConfirmedNoProhibitedItems: true, AcceptedTerms: true,
+            Boxes: [new ParcelBoxInputDto(4.5m, 40m, 30m, 30m)]),
+        [typeof(ShipmentEndpoints.ReceiveRequest)] = new ShipmentEndpoints.ReceiveRequest(
+            WeighedWeightKg: null, Boxes: [new ParcelBoxInputDto(4.6m, 41m, 30m, 31m)]),
+        [typeof(SuggestTownDistrictQuery)] = new SuggestTownDistrictQuery(Guid.Empty, "Sangotedo"),
+        [typeof(ShipmentRouteEndpoints.ParcelOptionsRequest)] = new ShipmentRouteEndpoints.ParcelOptionsRequest(
+            VolumeDivisor: 5000, FragileCharge: 10m, HomePickupCharge: 25m,
+            CollectionHubAddress: "12 Allen Avenue, Ikeja, Lagos", CollectionHubHours: "Mon–Sat, 9am–5pm"),
+        [typeof(ShipmentRouteEndpoints.ZoneChargeRequest)] = new ShipmentRouteEndpoints.ZoneChargeRequest(15m),
+        [typeof(LocationEndpoints.ZoneNameRequest)] = new LocationEndpoints.ZoneNameRequest("South-South"),
         [typeof(ShipmentEndpoints.ProgressRequest)] = new ShipmentEndpoints.ProgressRequest(
             ShipmentStatus.InTransit, Note: "Flight BA078"),
 

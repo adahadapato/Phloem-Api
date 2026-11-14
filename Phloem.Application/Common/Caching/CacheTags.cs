@@ -108,4 +108,7 @@ public static class CacheTags
     /// New shops reach the sitemap within its cache time (60 minutes).
     /// </remarks>
     public const string Seo = "seo";
+
+    /// <summary>States / regions, LGAs / districts and delivery zones (they hardly ever change).</summary>
+    public const string Locations = "locations";
 }

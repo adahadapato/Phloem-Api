@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Phloem.Domain.Entities;
+using Phloem.Domain.Enums;
 using Phloem.Persistence.Converters;
 using Phloem.Persistence.Mappings;
 
@@ -60,11 +61,29 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Property(s => s.RecipientAddressLine).IsRequired().HasMaxLength(Shipment.AddressLineMaxLength);
         builder.Property(s => s.RecipientCity).IsRequired().HasMaxLength(Shipment.CityMaxLength);
         builder.Property(s => s.RecipientRegionOrPostcode).IsRequired().HasMaxLength(Shipment.RegionOrPostcodeMaxLength);
+        // Picked from the location lists (null for older parcels and countries without lists). No foreign keys: the
+        // names are snapshots, and a town staff delete must not touch old parcels.
+        builder.Property(s => s.RecipientRegionId);
+        builder.Property(s => s.RecipientDistrictId);
+        builder.Property(s => s.RecipientDistrictName).HasMaxLength(District.NameMaxLength);
+        builder.Property(s => s.RecipientTownId);
+        builder.Property(s => s.DeliveryZoneId);
+
+        // ---------- Hand-over and delivery (older parcels: hub drop-off, to the door, not fragile) ----------
+        builder.Property(s => s.HandOver).IsRequired().HasDefaultValue(ParcelHandOver.HubDropOff);
+        builder.Property(s => s.PickupAddressLine).HasMaxLength(Shipment.AddressLineMaxLength);
+        builder.Property(s => s.PickupCity).HasMaxLength(Shipment.CityMaxLength);
+        builder.Property(s => s.PickupRegionOrPostcode).HasMaxLength(Shipment.RegionOrPostcodeMaxLength);
+        builder.Property(s => s.PickupNotes).HasMaxLength(Shipment.PickupNotesMaxLength);
+        builder.Property(s => s.Delivery).IsRequired().HasDefaultValue(ParcelDelivery.ToDoor);
+        builder.Property(s => s.IsFragile).IsRequired().HasDefaultValue(false);
 
         // ---------- Parcel ----------
         builder.Property(s => s.Speed).IsRequired();
         builder.Property(s => s.EstimatedWeightKg).IsRequired().HasWeightPrecision();
         builder.Property(s => s.WeighedWeightKg).HasWeightPrecision();          // null until weighed
+        builder.Property(s => s.EstimatedChargeableWeightKg).IsRequired().HasWeightPrecision().HasDefaultValue(0m);
+        builder.Property(s => s.ChargeableWeightKg).HasWeightPrecision();       // null until weighed
         builder.Property(s => s.TransitDaysMin);                               // null until weighed
         builder.Property(s => s.TransitDaysMax);
 
@@ -72,6 +91,10 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Property(s => s.Currency).IsRequired();
         builder.Property(s => s.EstimatedPrice).IsRequired().HasMoneyPrecision();
         builder.Property(s => s.FinalPrice).HasMoneyPrecision();               // null until weighed
+        builder.Property(s => s.FreightCharge).IsRequired().HasMoneyPrecision().HasDefaultValue(0m);
+        builder.Property(s => s.FragileCharge).IsRequired().HasMoneyPrecision().HasDefaultValue(0m);
+        builder.Property(s => s.HomePickupCharge).IsRequired().HasMoneyPrecision().HasDefaultValue(0m);
+        builder.Property(s => s.DoorDeliveryCharge).IsRequired().HasMoneyPrecision().HasDefaultValue(0m);
         builder.Property(s => s.PaymentReference).HasMaxLength(Shipment.PaymentReferenceMaxLength);
 
         // ---------- Status & dates ----------
@@ -87,7 +110,16 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Property(s => s.CourierAssignedAtUtc);
         builder.OwnsOne(s => s.DeliveryProof, proof => proof.MapProofOfDelivery());
 
-        // ---------- Items & timeline ----------
+        // ---------- Boxes, items & timeline ----------
+        builder.HasMany(s => s.Boxes)
+               .WithOne()
+               .HasForeignKey(b => b.ShipmentId)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(s => s.Boxes)
+               .HasField("_boxes")
+               .UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasMany(s => s.Items)
                .WithOne()
                .HasForeignKey(i => i.ShipmentId)
@@ -112,11 +144,16 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Ignore(s => s.NeedsRefund);
         builder.Ignore(s => s.CanCancel);
         builder.Ignore(s => s.EstimatedArrival);
+        builder.Ignore(s => s.Options);
+        builder.Ignore(s => s.IsReadyToCollect);
+        builder.Ignore(s => s.DeclaredBoxes);
+        builder.Ignore(s => s.MeasuredBoxes);
 
         // ---------- Lists ----------
         builder.HasIndex(s => new { s.SenderId, s.CreatedAt });                                 // "My shipments"
         builder.HasIndex(s => new { s.Status, s.FromCountry, s.ToCountry, s.CreatedAt });       // staff list + filters
         builder.HasIndex(s => s.PaymentReference);                                              // payment callbacks
         builder.HasIndex(s => new { s.CourierId, s.Status });                                   // courier → "My deliveries"
+        builder.HasIndex(s => new { s.HandOver, s.Status });                                    // staff: pickups to collect
     }
 }

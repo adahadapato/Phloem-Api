@@ -1,4 +1,4 @@
-﻿using Phloem.Domain.Entities;
+using Phloem.Domain.Entities;
 using Phloem.Domain.ValueObjects;
 
 namespace Phloem.Domain.Models;
@@ -10,12 +10,16 @@ namespace Phloem.Domain.Models;
 /// </summary>
 /// <param name="FullName">The recipient's full name.</param>
 /// <param name="Phone">The recipient's phone (the courier calls it).</param>
-/// <param name="AddressLine">Street and house number.</param>
-/// <param name="City">City or town.</param>
-/// <param name="RegionOrPostcode">Region (Ghana / Nigeria) or postcode (UK).</param>
+/// <param name="AddressLine">Street and house number. May be blank when the recipient collects from our hub.</param>
+/// <param name="City">City, town or area (e.g. "Lekki").</param>
+/// <param name="RegionOrPostcode">Region/state (Ghana / Nigeria, e.g. "Lagos") or postcode (UK).</param>
+/// <param name="Location">
+/// The state, LGA and town picked from Phloem's location lists; null where a country has no lists (the UK).
+/// </param>
 public sealed record ShipmentRecipient(
     string FullName,
     PhoneNumber Phone,
     string AddressLine,
     string City,
-    string RegionOrPostcode);
+    string RegionOrPostcode,
+    RecipientLocation? Location = null);

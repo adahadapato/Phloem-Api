@@ -1,4 +1,5 @@
-using MediatR;
+﻿using MediatR;
+using Phloem.Application.Features.Shipments.Common;
 using Phloem.Application.Common.Authorization;
 using Microsoft.Extensions.Logging;
 using Phloem.Domain.Entities;
@@ -41,7 +42,8 @@ public sealed class ReceiveShipmentAtHubCommandHandler(
         var route = await routes.GetByIdAsync(shipment.ShipmentRouteId, ct);
         if (route is null) return ShipmentErrors.RouteNotFound;
 
-        var received = shipment.ReceiveAtHub(route, command.WeighedWeightKg, time.GetUtcNow().UtcDateTime);
+        var boxes = ParcelInputs.ToBoxes(command.Boxes, command.WeighedWeightKg);
+        var received = shipment.ReceiveAtHub(route, boxes, time.GetUtcNow().UtcDateTime);
         if (received.IsFailure) return received.Error;
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -64,7 +66,11 @@ public sealed class ReceiveShipmentAtHubCommandHandler(
                 $"<p>Hello {WebUtility.HtmlEncode(shipment.SenderName)},</p>" +
                 $"<p>Your parcel <strong>{shipment.TrackingNumber}</strong> to " +
                 $"{WebUtility.HtmlEncode(shipment.RecipientName)} has been received and weighed: " +
-                $"<strong>{shipment.WeighedWeightKg:0.00} kg</strong>.</p>" +
+                $"<strong>{shipment.WeighedWeightKg:0.00} kg</strong>" +
+                (shipment.ChargeableWeightKg > shipment.WeighedWeightKg
+                    ? $", charged as <strong>{shipment.ChargeableWeightKg:0.0} kg</strong> because of the size of the box(es)"
+                    : string.Empty) +
+                ".</p>" +
                 $"<p>The final price is <strong>{shipment.FinalPrice:0.00} {shipment.Currency}</strong>. " +
                 "Please pay in the Phloem app (My shipments) so it can be sent.</p>";
 

@@ -29,6 +29,17 @@ namespace Phloem.Domain.Entities;
 /// <para><b>Money</b> is in the ORIGIN country's currency (where the sender drops off and pays),
 /// including the declared values of the items.</para>
 ///
+/// <para><b>Boxes and price:</b> the sender DECLARES one or more box lines (weight, optional size, quantity) when
+/// booking; staff MEASURE them at the hub (<see cref="ReceiveAtHub"/>). Each box is charged as the higher of its real
+/// and volume weight (see <see cref="ShipmentRoute.Quote"/>). Fragile, home pickup and door delivery charges are added
+/// on top; the parts are kept in <see cref="FreightCharge"/>, <see cref="FragileCharge"/>, <see cref="HomePickupCharge"/>
+/// and <see cref="DoorDeliveryCharge"/> (estimated at booking, final after weighing). Shipments booked before boxes
+/// existed have no box lines and only a freight charge.</para>
+///
+/// <para><b>Collecting from our hub:</b> when the recipient chose <see cref="ParcelDelivery.CollectFromHub"/>, the
+/// "out for delivery" step means "ready to collect" (see <see cref="IsReadyToCollect"/>); the hub staff member who
+/// hands it over records the proof, like a courier.</para>
+///
 /// <para><b>Errors:</b> business-rule failures are RETURNED as a <see cref="Result"/> (see
 /// <see cref="ShipmentErrors"/>); programmer mistakes (nulls, blank text, impossible weights) THROW.</para>
 /// </remarks>
@@ -61,7 +72,11 @@ public class Shipment : Entity<Guid>
     /// <summary>Longest payment-provider reference (column size).</summary>
     public const int PaymentReferenceMaxLength = 100;
 
+    /// <summary>Longest pickup note ("Ring the top bell").</summary>
+    public const int PickupNotesMaxLength = 300;
+
     private readonly List<ShipmentItem> _items = new();
+    private readonly List<ShipmentBox> _boxes = new();
     private readonly List<ShipmentEvent> _timeline = new();
 
     /// <summary>Required by EF Core.</summary>
@@ -114,10 +129,65 @@ public class Shipment : Entity<Guid>
     /// <summary>Region or postcode.</summary>
     public string RecipientRegionOrPostcode { get; private set; } = string.Empty;
 
+    /// <summary>The recipient's state / region from Phloem's list; null for older parcels and countries without lists.</summary>
+    public Guid? RecipientRegionId { get; private set; }
+
+    /// <summary>The recipient's LGA / district from Phloem's list; null as above.</summary>
+    public Guid? RecipientDistrictId { get; private set; }
+
+    /// <summary>Snapshot of the LGA's name, e.g. "Eti-Osa"; null as above.</summary>
+    public string? RecipientDistrictName { get; private set; }
+
+    /// <summary>The known town, when the customer picked one from the list.</summary>
+    public Guid? RecipientTownId { get; private set; }
+
+    /// <summary>The delivery zone of the recipient's state at booking (for the door delivery charge).</summary>
+    public Guid? DeliveryZoneId { get; private set; }
+
+    // ---------- Hand-over and delivery choices ----------
+
+    /// <summary>Hub drop-off or home pickup.</summary>
+    public ParcelHandOver HandOver { get; private set; } = ParcelHandOver.HubDropOff;
+
+    /// <summary>Street and house number for home pickup; null for hub drop-off.</summary>
+    public string? PickupAddressLine { get; private set; }
+
+    /// <summary>City for home pickup.</summary>
+    public string? PickupCity { get; private set; }
+
+    /// <summary>Postcode / region for home pickup.</summary>
+    public string? PickupRegionOrPostcode { get; private set; }
+
+    /// <summary>Notes for the pickup driver.</summary>
+    public string? PickupNotes { get; private set; }
+
+    /// <summary>To the door or collect from our hub.</summary>
+    public ParcelDelivery Delivery { get; private set; } = ParcelDelivery.ToDoor;
+
+    /// <summary>"Fragile: handle with care".</summary>
+    public bool IsFragile { get; private set; }
+
+    /// <summary>The choices that change the price, as one value.</summary>
+    public ParcelOptions Options => new(Speed, IsFragile, HandOver, Delivery, DeliveryZoneId);
+
+    /// <summary>Waiting at our destination hub for the recipient to collect.</summary>
+    public bool IsReadyToCollect => Delivery == ParcelDelivery.CollectFromHub && Status == ShipmentStatus.OutForDelivery;
+
     // ---------- Parcel ----------
 
     /// <summary>The items declared by the sender.</summary>
     public virtual IReadOnlyCollection<ShipmentItem> Items => _items.AsReadOnly();
+
+    /// <summary>All box lines: declared at booking and (after weighing) measured at the hub, in order.</summary>
+    public virtual IReadOnlyCollection<ShipmentBox> Boxes => _boxes.OrderBy(b => b.Kind).ThenBy(b => b.Position).ToList();
+
+    /// <summary>The boxes as the sender described them.</summary>
+    public IReadOnlyList<ShipmentBox> DeclaredBoxes =>
+        _boxes.Where(b => b.Kind == ParcelBoxKind.Declared).OrderBy(b => b.Position).ToList();
+
+    /// <summary>The boxes as weighed and measured at the hub (empty until then).</summary>
+    public IReadOnlyList<ShipmentBox> MeasuredBoxes =>
+        _boxes.Where(b => b.Kind == ParcelBoxKind.Measured).OrderBy(b => b.Position).ToList();
 
     /// <summary>Sum of the items' declared values (for customs).</summary>
     public decimal TotalDeclaredValue => _items.Sum(i => i.TotalDeclaredValue);
@@ -131,6 +201,12 @@ public class Shipment : Entity<Guid>
     /// <summary>The weight measured at the hub (kg); null until weighed.</summary>
     public decimal? WeighedWeightKg { get; private set; }
 
+    /// <summary>What the declared boxes are charged as (kg), at booking.</summary>
+    public decimal EstimatedChargeableWeightKg { get; private set; }
+
+    /// <summary>What the measured boxes are charged as (kg); null until weighed.</summary>
+    public decimal? ChargeableWeightKg { get; private set; }
+
     // ---------- Money (origin currency) ----------
 
     /// <summary>The origin country's currency.</summary>
@@ -141,6 +217,18 @@ public class Shipment : Entity<Guid>
 
     /// <summary>Price from the weighed weight: what the sender pays. Null until weighed.</summary>
     public decimal? FinalPrice { get; private set; }
+
+    /// <summary>Base charge + price per kg × chargeable weight (estimated, then final after weighing).</summary>
+    public decimal FreightCharge { get; private set; }
+
+    /// <summary>Fragile charge (0 if not fragile).</summary>
+    public decimal FragileCharge { get; private set; }
+
+    /// <summary>Home pickup charge (0 for hub drop-off).</summary>
+    public decimal HomePickupCharge { get; private set; }
+
+    /// <summary>Door delivery charge for the recipient's zone (0 for hub collection).</summary>
+    public decimal DoorDeliveryCharge { get; private set; }
 
     /// <summary>Fewest transit days for this parcel (copied from the rate when weighed). Null until weighed.</summary>
     public int? TransitDaysMin { get; private set; }
@@ -216,7 +304,7 @@ public class Shipment : Entity<Guid>
     // =====================================================================
 
     /// <summary>
-    /// "Send a parcel" → Book. Creates the shipment with an ESTIMATED price from the estimated weight.
+    /// "Send a parcel" → Book. Creates the shipment with an ESTIMATED price from the declared boxes and choices.
     /// </summary>
     /// <param name="trackingNumber">A new, unique tracking number (made by the Application layer).</param>
     /// <param name="sender">The signed-in sender.</param>
@@ -224,22 +312,29 @@ public class Shipment : Entity<Guid>
     /// <param name="route">The route (with its rates loaded).</param>
     /// <param name="recipient">Who receives it and where (in the route's destination country).</param>
     /// <param name="items">At least one item, at most <see cref="MaxItems"/>.</param>
-    /// <param name="speed">The chosen speed.</param>
-    /// <param name="estimatedWeightKg"><see cref="MinWeightKg"/> to <see cref="MaxWeightKg"/>.</param>
+    /// <param name="boxes">The declared box lines (1 to <see cref="ParcelBox.MaxLines"/>).</param>
+    /// <param name="options">
+    /// Speed, fragile, hand-over, delivery and zone. When <paramref name="recipient"/> has a location, ITS zone is used
+    /// (the zone here only matters for older apps that send the state as text).
+    /// </param>
+    /// <param name="pickup">Where to collect it; required for home pickup, ignored for hub drop-off.</param>
     /// <param name="confirmedNoProhibitedItems">The sender ticked "My parcel contains no prohibited items".</param>
     /// <param name="utcNow">The current time.</param>
     /// <returns>
     /// The shipment; or <see cref="ShipmentErrors.AccountDeleted"/>, <see cref="ShipmentErrors.MustConfirmNoProhibitedItems"/>,
     /// <see cref="ShipmentErrors.NoItems"/>, <see cref="ShipmentErrors.RouteNotAvailable"/>,
-    /// <see cref="ShipmentErrors.SpeedNotOffered"/>.
+    /// <see cref="ShipmentErrors.SpeedNotOffered"/>, <see cref="ShipmentErrors.NoBoxes"/>, <see cref="ShipmentErrors.TooHeavy"/>,
+    /// <see cref="ShipmentErrors.HomePickupNotOffered"/>, <see cref="ShipmentErrors.HubCollectionNotOffered"/>,
+    /// <see cref="ShipmentErrors.PickupAddressRequired"/>, <see cref="ShipmentErrors.RecipientAddressRequired"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">A null argument.</exception>
-    /// <exception cref="ArgumentException">Blank tracking number or recipient text.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Weight outside the limits, too many items, or text too long.</exception>
+    /// <exception cref="ArgumentException">Blank tracking number or recipient text, or a box outside its limits.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Too many items or boxes, or text too long.</exception>
     public static Result<Shipment> Book(string trackingNumber, UserProfile sender, PhoneNumber senderPhone,
                                         ShipmentRoute route, ShipmentRecipient recipient,
-                                        IEnumerable<ShipmentItemDetails> items, DeliverySpeed speed,
-                                        decimal estimatedWeightKg, bool confirmedNoProhibitedItems, DateTime utcNow)
+                                        IEnumerable<ShipmentItemDetails> items, IEnumerable<ParcelBox> boxes,
+                                        ParcelOptions options, ShipmentPickup? pickup,
+                                        bool confirmedNoProhibitedItems, DateTime utcNow)
     {
         // Programmer mistakes → throw (validators check these first)
         ArgumentException.ThrowIfNullOrWhiteSpace(trackingNumber);
@@ -248,8 +343,10 @@ public class Shipment : Entity<Guid>
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(recipient);
         ArgumentNullException.ThrowIfNull(items);
-        CheckWeight(estimatedWeightKg);
+        ArgumentNullException.ThrowIfNull(boxes);
+        ArgumentNullException.ThrowIfNull(options);
         CheckRecipient(recipient);
+        if (pickup is not null && options.HandOver == ParcelHandOver.HomePickup) CheckPickup(pickup);
 
         var itemList = items.ToList();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(itemList.Count, MaxItems, nameof(items));
@@ -258,9 +355,16 @@ public class Shipment : Entity<Guid>
         if (sender.IsDeleted) return ShipmentErrors.AccountDeleted;
         if (!confirmedNoProhibitedItems) return ShipmentErrors.MustConfirmNoProhibitedItems;
         if (itemList.Count == 0) return ShipmentErrors.NoItems;
+        if (options.HandOver == ParcelHandOver.HomePickup && pickup is null) return ShipmentErrors.PickupAddressRequired;
+        if (options.Delivery == ParcelDelivery.ToDoor && string.IsNullOrWhiteSpace(recipient.AddressLine))
+            return ShipmentErrors.RecipientAddressRequired;
 
-        var price = route.PriceFor(speed, estimatedWeightKg);   // route active + speed offered
-        if (price.IsFailure) return price.Error;
+        var boxList = boxes.ToList();
+        var choices = recipient.Location is null ? options : options with { DeliveryZoneId = recipient.Location.DeliveryZoneId };
+        var quote = route.Quote(boxList, choices);   // route active, speed offered, options offered, boxes
+        if (quote.IsFailure) return quote.Error;
+        var price = quote.Value;
+        var homePickup = choices.HandOver == ParcelHandOver.HomePickup ? pickup : null;
 
         var shipment = new Shipment
         {
@@ -273,13 +377,26 @@ public class Shipment : Entity<Guid>
             ToCountry = route.ToCountry,
             RecipientName = recipient.FullName.Trim(),
             RecipientPhone = recipient.Phone,
-            RecipientAddressLine = recipient.AddressLine.Trim(),
+            RecipientAddressLine = recipient.AddressLine?.Trim() ?? string.Empty,
             RecipientCity = recipient.City.Trim(),
             RecipientRegionOrPostcode = recipient.RegionOrPostcode.Trim(),
-            Speed = speed,
-            EstimatedWeightKg = estimatedWeightKg,
+            RecipientRegionId = recipient.Location?.RegionId,
+            RecipientDistrictId = recipient.Location?.DistrictId,
+            RecipientDistrictName = recipient.Location?.DistrictName.Trim(),
+            RecipientTownId = recipient.Location?.TownId,
+            DeliveryZoneId = choices.DeliveryZoneId,
+            HandOver = choices.HandOver,
+            PickupAddressLine = homePickup?.AddressLine.Trim(),
+            PickupCity = homePickup?.City.Trim(),
+            PickupRegionOrPostcode = homePickup?.RegionOrPostcode.Trim(),
+            PickupNotes = string.IsNullOrWhiteSpace(homePickup?.Notes) ? null : homePickup.Notes.Trim(),
+            Delivery = choices.Delivery,
+            IsFragile = choices.IsFragile,
+            Speed = choices.Speed,
+            EstimatedWeightKg = price.TotalWeightKg,
+            EstimatedChargeableWeightKg = price.ChargeableWeightKg,
             Currency = route.Currency,
-            EstimatedPrice = price.Value,
+            EstimatedPrice = price.Total,
             Status = ShipmentStatus.Booked,
             NoProhibitedItemsConfirmedAtUtc = utcNow
         };
@@ -287,6 +404,9 @@ public class Shipment : Entity<Guid>
 
         foreach (var item in itemList)
             shipment._items.Add(new ShipmentItem(shipment.Id, item));
+
+        shipment.AddBoxes(ParcelBoxKind.Declared, boxList);
+        shipment.SetCharges(price);
 
         shipment.AddEvent(ShipmentStatus.Booked, utcNow, note: null);
         return shipment;
@@ -297,36 +417,50 @@ public class Shipment : Entity<Guid>
     // =====================================================================
 
     /// <summary>
-    /// Staff at the origin hub received and weighed the parcel. Sets the FINAL price from the real
-    /// weight, using the route's rates as they are today.
+    /// Staff at the origin hub received the parcel and weighed and measured every box. Sets the FINAL price from the
+    /// measured boxes, using the route's charges as they are today and the choices made at booking.
     /// </summary>
-    /// <param name="route">This shipment's route (with its rates loaded).</param>
-    /// <param name="weighedWeightKg">The measured weight, <see cref="MinWeightKg"/> to <see cref="MaxWeightKg"/>.</param>
+    /// <param name="route">This shipment's route (with its rates and zone charges loaded).</param>
+    /// <param name="measuredBoxes">The boxes as measured (1 to <see cref="ParcelBox.MaxLines"/> lines).</param>
     /// <param name="utcNow">The current time.</param>
-    /// <returns>Success; or <see cref="ShipmentErrors.InvalidStatusChange"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>.</returns>
+    /// <returns>
+    /// Success; or <see cref="ShipmentErrors.InvalidStatusChange"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>,
+    /// <see cref="ShipmentErrors.NoBoxes"/>, <see cref="ShipmentErrors.TooHeavy"/>,
+    /// <see cref="ShipmentErrors.HomePickupNotOffered"/>, <see cref="ShipmentErrors.HubCollectionNotOffered"/>.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The route isn't this shipment's route (a bug).</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Weight outside the limits.</exception>
-    public Result ReceiveAtHub(ShipmentRoute route, decimal weighedWeightKg, DateTime utcNow)
+    /// <exception cref="ArgumentException">A box outside its limits.</exception>
+    public Result ReceiveAtHub(ShipmentRoute route, IEnumerable<ParcelBox> measuredBoxes, DateTime utcNow)
     {
         ArgumentNullException.ThrowIfNull(route);
+        ArgumentNullException.ThrowIfNull(measuredBoxes);
         if (route.Id != ShipmentRouteId)
             throw new InvalidOperationException("This isn't the shipment's route.");
-        CheckWeight(weighedWeightKg);
 
         if (Status != ShipmentStatus.Booked)
             return ShipmentErrors.InvalidStatusChange(Status, ShipmentStatus.ReceivedAtHub);
 
         // Priced even if the route was switched off since booking: the parcel is already at the hub
-        var rate = route.Rates.FirstOrDefault(r => r.Speed == Speed);
-        if (rate is null) return ShipmentErrors.SpeedNotOffered(Speed);
+        var boxList = measuredBoxes.ToList();
+        var priced = route.Price(boxList, Options);
+        if (priced.IsFailure) return priced.Error;
+        var price = priced.Value;
 
-        WeighedWeightKg = weighedWeightKg;
-        FinalPrice = decimal.Round(rate.BaseCharge + rate.PricePerKg * ShipmentRoute.ChargeableWeight(weighedWeightKg),
-                                   2, MidpointRounding.AwayFromZero);
-        TransitDaysMin = rate.MinTransitDays;
-        TransitDaysMax = rate.MaxTransitDays;
+        _boxes.RemoveAll(b => b.Kind == ParcelBoxKind.Measured);
+        AddBoxes(ParcelBoxKind.Measured, boxList);
+
+        WeighedWeightKg = price.TotalWeightKg;
+        ChargeableWeightKg = price.ChargeableWeightKg;
+        SetCharges(price);
+        FinalPrice = price.Total;
+        TransitDaysMin = price.MinTransitDays;
+        TransitDaysMax = price.MaxTransitDays;
         Status = ShipmentStatus.ReceivedAtHub;
-        AddEvent(Status, utcNow, $"Weighed: {weighedWeightKg:0.00} kg");
+
+        var count = boxList.Sum(b => b.Quantity);
+        var note = $"Weighed: {price.TotalWeightKg:0.00} kg in {count} box{(count == 1 ? "" : "es")}";
+        if (price.ChargeableWeightKg != price.TotalWeightKg) note += $" (charged as {price.ChargeableWeightKg:0.0} kg)";
+        AddEvent(Status, utcNow, note);
         return Result.Success();
     }
 
@@ -382,7 +516,9 @@ public class Shipment : Entity<Guid>
     {
         CheckCourier(courierId, courierName);
 
-        var text = string.IsNullOrWhiteSpace(note) ? CourierNote(courierName) : note;
+        var text = !string.IsNullOrWhiteSpace(note) ? note
+            : Delivery == ParcelDelivery.CollectFromHub ? "Ready to collect at our hub"
+            : CourierNote(courierName);
         var moved = MoveTo(ShipmentStatus.OutForDelivery, ShipmentStatus.ArrivedInDestination, utcNow, text);
         if (moved.IsFailure) return moved;
 
@@ -464,6 +600,20 @@ public class Shipment : Entity<Guid>
         return Result.Success();
     }
 
+    private void AddBoxes(ParcelBoxKind kind, IReadOnlyList<ParcelBox> boxes)
+    {
+        for (var i = 0; i < boxes.Count; i++)
+            _boxes.Add(new ShipmentBox(Id, kind, i + 1, boxes[i]));
+    }
+
+    private void SetCharges(ParcelPriceBreakdown price)
+    {
+        FreightCharge = price.FreightCharge;
+        FragileCharge = price.FragileCharge;
+        HomePickupCharge = price.HomePickupCharge;
+        DoorDeliveryCharge = price.DoorDeliveryCharge;
+    }
+
     private void AddEvent(ShipmentStatus status, DateTime utcNow, string? note) =>
         _timeline.Add(new ShipmentEvent(Id, status, utcNow, note));
 
@@ -489,25 +639,35 @@ public class Shipment : Entity<Guid>
         return note.Length <= ShipmentEvent.NoteMaxLength ? note : note[..ShipmentEvent.NoteMaxLength];
     }
 
-    /// <exception cref="ArgumentOutOfRangeException">Weight outside <see cref="MinWeightKg"/>–<see cref="MaxWeightKg"/>.</exception>
-    private static void CheckWeight(decimal weightKg)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(weightKg, MinWeightKg);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(weightKg, MaxWeightKg);
-    }
-
     /// <exception cref="ArgumentException">Blank text.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Text too long.</exception>
     private static void CheckRecipient(ShipmentRecipient r)
     {
         ArgumentNullException.ThrowIfNull(r.Phone);
         ArgumentException.ThrowIfNullOrWhiteSpace(r.FullName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(r.AddressLine);
         ArgumentException.ThrowIfNullOrWhiteSpace(r.City);
         ArgumentException.ThrowIfNullOrWhiteSpace(r.RegionOrPostcode);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(r.FullName.Trim().Length, RecipientNameMaxLength, nameof(r));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(r.AddressLine.Trim().Length, AddressLineMaxLength, nameof(r));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((r.AddressLine ?? "").Trim().Length, AddressLineMaxLength, nameof(r));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(r.City.Trim().Length, CityMaxLength, nameof(r));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(r.RegionOrPostcode.Trim().Length, RegionOrPostcodeMaxLength, nameof(r));
+        if (r.Location is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(r.Location.DistrictName);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(r.Location.DistrictName.Trim().Length, District.NameMaxLength, nameof(r));
+        }
+    }
+
+    /// <exception cref="ArgumentException">Blank text.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Text too long.</exception>
+    private static void CheckPickup(ShipmentPickup p)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(p.AddressLine);
+        ArgumentException.ThrowIfNullOrWhiteSpace(p.City);
+        ArgumentException.ThrowIfNullOrWhiteSpace(p.RegionOrPostcode);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(p.AddressLine.Trim().Length, AddressLineMaxLength, nameof(p));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(p.City.Trim().Length, CityMaxLength, nameof(p));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(p.RegionOrPostcode.Trim().Length, RegionOrPostcodeMaxLength, nameof(p));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((p.Notes ?? "").Trim().Length, PickupNotesMaxLength, nameof(p));
     }
 }

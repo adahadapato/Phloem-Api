@@ -58,6 +58,18 @@ public sealed class PhloemDbContext(DbContextOptions<PhloemDbContext> options)
     /// <summary>Shipping routes (with their rates).</summary>
     public DbSet<ShipmentRoute> ShipmentRoutes => Set<ShipmentRoute>();
 
+    /// <summary>States / regions (seeded).</summary>
+    public DbSet<Region> Regions => Set<Region>();
+
+    /// <summary>LGAs / districts (seeded).</summary>
+    public DbSet<District> Districts => Set<District>();
+
+    /// <summary>Towns and areas, each linked to its LGA.</summary>
+    public DbSet<Town> Towns => Set<Town>();
+
+    /// <summary>Delivery zones (groups of states).</summary>
+    public DbSet<DeliveryZone> DeliveryZones => Set<DeliveryZone>();
+
     /// <summary>Parcels (with their items and timeline).</summary>
     public DbSet<Shipment> Shipments => Set<Shipment>();
 

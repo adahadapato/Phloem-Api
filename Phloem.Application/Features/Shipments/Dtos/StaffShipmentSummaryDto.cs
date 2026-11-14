@@ -1,4 +1,4 @@
-using Phloem.Domain.Entities;
+﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 
 namespace Phloem.Application.Features.Shipments.Dtos;
@@ -22,6 +22,12 @@ namespace Phloem.Application.Features.Shipments.Dtos;
 /// <param name="Currency">Origin currency.</param>
 /// <param name="BookedAt">When booked (UTC).</param>
 /// <param name="CourierName">Who is delivering it (or delivered it); null until it's out for delivery.</param>
+/// <param name="HandOver">Hub drop-off or home pickup (pickups need collecting).</param>
+/// <param name="PickupCity">Home pickup city, or null.</param>
+/// <param name="Delivery">To the door or collect from our hub.</param>
+/// <param name="IsFragile">"Fragile: handle with care".</param>
+/// <param name="BoxCount">How many boxes.</param>
+/// <param name="RecipientDistrictName">The recipient's LGA, or null.</param>
 public sealed record StaffShipmentSummaryDto(
     string TrackingNumber,
     Country FromCountry,
@@ -36,7 +42,13 @@ public sealed record StaffShipmentSummaryDto(
     decimal Price,
     Currency Currency,
     DateTime BookedAt,
-    string? CourierName)
+    string? CourierName,
+    ParcelHandOver HandOver,
+    string? PickupCity,
+    ParcelDelivery Delivery,
+    bool IsFragile,
+    int BoxCount,
+    string? RecipientDistrictName)
 {
     /// <summary>Maps a shipment (with items).</summary>
     /// <param name="s">The shipment.</param>
@@ -55,5 +67,11 @@ public sealed record StaffShipmentSummaryDto(
         s.FinalPrice ?? s.EstimatedPrice,
         s.Currency,
         s.CreatedAt,
-        s.CourierName);
+        s.CourierName,
+        s.HandOver,
+        s.PickupCity,
+        s.Delivery,
+        s.IsFragile,
+        ShipmentSummaryDto.CountBoxes(s),
+        s.RecipientDistrictName);
 }

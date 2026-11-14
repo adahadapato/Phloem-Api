@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using Phloem.Application.Features.Shipments.Queries;
 
 namespace Phloem.Application.Features.Shipments.Validators;
@@ -12,5 +12,6 @@ public sealed class GetStaffShipmentsQueryValidator : AbstractValidator<GetStaff
         RuleFor(x => x.Status).IsInEnum();
         RuleFor(x => x.FromCountry).IsInEnum();
         RuleFor(x => x.ToCountry).IsInEnum();
+        RuleFor(x => x.HandOver).IsInEnum();
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -144,6 +144,10 @@ public static class DependencyInjection
         services.AddScoped<IShipmentRouteRepository, ShipmentRouteRepository>();
         services.AddScoped<IShipmentRepository, ShipmentRepository>();
         services.AddScoped<IParcelItemRuleRepository, ParcelItemRuleRepository>();
+        services.AddScoped<IRegionRepository, RegionRepository>();
+        services.AddScoped<IDistrictRepository, DistrictRepository>();
+        services.AddScoped<ITownRepository, TownRepository>();
+        services.AddScoped<IDeliveryZoneRepository, DeliveryZoneRepository>();
         services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
         services.AddScoped<ITermsAcceptanceRepository, TermsAcceptanceRepository>();
 

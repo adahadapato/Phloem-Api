@@ -1,4 +1,4 @@
-using Phloem.Domain.Entities;
+﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 
 namespace Phloem.Application.Features.Shipments.Dtos;
@@ -12,12 +12,20 @@ namespace Phloem.Application.Features.Shipments.Dtos;
 /// <param name="Currency">Origin currency.</param>
 /// <param name="DropOffAddress">Where to drop it off.</param>
 /// <param name="DropOffHours">The hub's opening hours.</param>
+/// <param name="HandOver">Hub drop-off (bring it to the hub) or home pickup (we'll be in touch).</param>
+/// <param name="Delivery">To the door or collect from our hub.</param>
+/// <param name="CollectionHubAddress">Where the recipient collects it (hub collection only).</param>
+/// <param name="CollectionHubHours">That hub's hours (hub collection only).</param>
 public sealed record BookedShipmentDto(
     string TrackingNumber,
     decimal EstimatedPrice,
     Currency Currency,
     string DropOffAddress,
-    string DropOffHours)
+    string DropOffHours,
+    ParcelHandOver HandOver,
+    ParcelDelivery Delivery,
+    string? CollectionHubAddress,
+    string? CollectionHubHours)
 {
     /// <summary>Maps the new shipment and its route.</summary>
     /// <param name="shipment">The booked shipment.</param>
@@ -28,5 +36,9 @@ public sealed record BookedShipmentDto(
         shipment.EstimatedPrice,
         shipment.Currency,
         route.DropOffAddress,
-        route.DropOffHours);
+        route.DropOffHours,
+        shipment.HandOver,
+        shipment.Delivery,
+        shipment.Delivery == ParcelDelivery.CollectFromHub ? route.CollectionHubAddress : null,
+        shipment.Delivery == ParcelDelivery.CollectFromHub ? route.CollectionHubHours : null);
 }

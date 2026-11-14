@@ -12,6 +12,7 @@ using Phloem.Application.Common.Behaviours;
 using Phloem.Application.Common.Approvals;
 using Phloem.Application.Features.Approvals.Common;
 using Phloem.Application.Features.Vendors.Common;
+using Phloem.Application.Features.Locations.Common;
 
 namespace Phloem.Application
 {
@@ -54,6 +55,7 @@ namespace Phloem.Application
             services.AddScoped<ChatAccess>();
             services.AddScoped<ChatFormatting>();
             services.AddScoped<DeliveryEmails>();
+            services.AddScoped<RecipientLocationResolver>();
 
             // 2d. Two-person approval: what's being applied, the approval emails, blocking a shop
             services.AddScoped<ApprovalContext>();

@@ -12,7 +12,8 @@ internal sealed class ShipmentRouteRepository(PhloemDbContext context)
 {
     /// <inheritdoc />
     protected override IQueryable<ShipmentRoute> WithChildren(IQueryable<ShipmentRoute> query) =>
-        query.Include(r => r.Rates);
+        query.Include(r => r.Rates)
+             .Include(r => r.ZoneCharges);
 
     /// <inheritdoc />
     /// <remarks>Tracked: every admin route command (rates, drop-off, on/off) loads the route through this.</remarks>
@@ -33,4 +34,8 @@ internal sealed class ShipmentRouteRepository(PhloemDbContext context)
         await WithChildren(Set.AsNoTracking())
                 .OrderBy(r => r.FromCountry).ThenBy(r => r.ToCountry)
                 .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ShipmentRoute>> GetAllForUpdateAsync(CancellationToken cancellationToken = default) =>
+        await WithChildren(Set).ToListAsync(cancellationToken);
 }

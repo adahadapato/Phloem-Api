@@ -17,7 +17,7 @@ namespace Phloem.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -535,6 +535,44 @@ namespace Phloem.Persistence.Migrations
                     b.ToTable("DeliveryWindowCharges", (string)null);
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.DeliveryZone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Country", "Name")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryZones", (string)null);
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.Dish", b =>
                 {
                     b.Property<Guid>("Id")
@@ -748,6 +786,41 @@ namespace Phloem.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("DishPriceRanges", (string)null);
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.District", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("RegionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Districts", (string)null);
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.LegalDocument", b =>
@@ -1367,6 +1440,54 @@ namespace Phloem.Persistence.Migrations
                     b.ToTable("RefreshTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.Region", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeliveryZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryZoneId");
+
+                    b.HasIndex("Country", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("Country", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Regions", (string)null);
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.SeoEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1453,6 +1574,10 @@ namespace Phloem.Persistence.Migrations
                     b.Property<DateTime?>("CancelledAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("ChargeableWeightKg")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
                     b.Property<DateTime?>("CourierAssignedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1475,6 +1600,26 @@ namespace Phloem.Persistence.Migrations
                     b.Property<DateTime?>("DeliveredAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("Delivery")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid?>("DeliveryZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DoorDeliveryCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("EstimatedChargeableWeightKg")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("EstimatedPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1487,10 +1632,38 @@ namespace Phloem.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("FragileCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("FreightCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<int>("FromCountry")
                         .HasColumnType("int");
 
+                    b.Property<int>("HandOver")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<decimal>("HomePickupCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsFragile")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
@@ -1505,6 +1678,22 @@ namespace Phloem.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("PickupAddressLine")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PickupCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PickupNotes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PickupRegionOrPostcode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("RecipientAddressLine")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -1514,6 +1703,13 @@ namespace Phloem.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("RecipientDistrictId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipientDistrictName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("RecipientName")
                         .IsRequired()
@@ -1525,10 +1721,16 @@ namespace Phloem.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
 
+                    b.Property<Guid?>("RecipientRegionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("RecipientRegionOrPostcode")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("RecipientTownId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("SenderId")
                         .HasColumnType("uniqueidentifier");
@@ -1584,11 +1786,68 @@ namespace Phloem.Persistence.Migrations
 
                     b.HasIndex("CourierId", "Status");
 
+                    b.HasIndex("HandOver", "Status");
+
                     b.HasIndex("SenderId", "CreatedAt");
 
                     b.HasIndex("Status", "FromCountry", "ToCountry", "CreatedAt");
 
                     b.ToTable("Shipments", (string)null);
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.ShipmentBox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LengthCm")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ShipmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<decimal?>("WidthCm")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipmentId", "Kind", "Position")
+                        .IsUnique();
+
+                    b.ToTable("ShipmentBoxes", (string)null);
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.ShipmentEvent", b =>
@@ -1726,6 +1985,14 @@ namespace Phloem.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CollectionHubAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("CollectionHubHours")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1742,8 +2009,18 @@ namespace Phloem.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal>("FragileCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<int>("FromCountry")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("HomePickupCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1759,6 +2036,11 @@ namespace Phloem.Persistence.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("VolumeDivisor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5000);
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
@@ -1767,6 +2049,45 @@ namespace Phloem.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ShipmentRoutes", (string)null);
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.ShipmentZoneCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DeliveryZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DoorDeliveryCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<Guid>("ShipmentRouteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryZoneId");
+
+                    b.HasIndex("ShipmentRouteId", "DeliveryZoneId")
+                        .IsUnique();
+
+                    b.ToTable("ShipmentZoneCharges", (string)null);
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.StaffAuditEntry", b =>
@@ -1892,6 +2213,64 @@ namespace Phloem.Persistence.Migrations
                     b.HasIndex("UserId", "DocumentType", "Version");
 
                     b.ToTable("TermsAcceptances", (string)null);
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.Town", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DistrictId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("RegionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Country", "SearchName");
+
+                    b.HasIndex("DistrictId", "SearchName")
+                        .IsUnique();
+
+                    b.HasIndex("IsVerified", "CreatedAt");
+
+                    b.HasIndex("RegionId", "SearchName");
+
+                    b.ToTable("Towns", (string)null);
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.UserProfile", b =>
@@ -2388,6 +2767,15 @@ namespace Phloem.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.District", b =>
+                {
+                    b.HasOne("Phloem.Domain.Entities.Region", null)
+                        .WithMany()
+                        .HasForeignKey("RegionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.Order", b =>
                 {
                     b.HasOne("Phloem.Domain.Entities.UserProfile", null)
@@ -2480,6 +2868,14 @@ namespace Phloem.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.Region", b =>
+                {
+                    b.HasOne("Phloem.Domain.Entities.DeliveryZone", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryZoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.Shipment", b =>
                 {
                     b.HasOne("Phloem.Domain.Entities.UserProfile", null)
@@ -2539,6 +2935,15 @@ namespace Phloem.Persistence.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.ShipmentBox", b =>
+                {
+                    b.HasOne("Phloem.Domain.Entities.Shipment", null)
+                        .WithMany("Boxes")
+                        .HasForeignKey("ShipmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.ShipmentEvent", b =>
                 {
                     b.HasOne("Phloem.Domain.Entities.Shipment", null)
@@ -2563,6 +2968,30 @@ namespace Phloem.Persistence.Migrations
                         .WithMany("Rates")
                         .HasForeignKey("ShipmentRouteId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.ShipmentZoneCharge", b =>
+                {
+                    b.HasOne("Phloem.Domain.Entities.DeliveryZone", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Phloem.Domain.Entities.ShipmentRoute", null)
+                        .WithMany("ZoneCharges")
+                        .HasForeignKey("ShipmentRouteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.Town", b =>
+                {
+                    b.HasOne("Phloem.Domain.Entities.District", null)
+                        .WithMany()
+                        .HasForeignKey("DistrictId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -2807,6 +3236,8 @@ namespace Phloem.Persistence.Migrations
 
             modelBuilder.Entity("Phloem.Domain.Entities.Shipment", b =>
                 {
+                    b.Navigation("Boxes");
+
                     b.Navigation("Items");
 
                     b.Navigation("Timeline");
@@ -2815,6 +3246,8 @@ namespace Phloem.Persistence.Migrations
             modelBuilder.Entity("Phloem.Domain.Entities.ShipmentRoute", b =>
                 {
                     b.Navigation("Rates");
+
+                    b.Navigation("ZoneCharges");
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.UserProfile", b =>

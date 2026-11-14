@@ -1,4 +1,4 @@
-using Phloem.Domain.Entities;
+﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 
 namespace Phloem.Application.Features.Shipments.Dtos;
@@ -17,6 +17,9 @@ namespace Phloem.Application.Features.Shipments.Dtos;
 /// <param name="BookedAt">When booked (UTC).</param>
 /// <param name="CanPay">Weighed and waiting for payment ("Pay now").</param>
 /// <param name="CanCancel">Whether Cancel should show.</param>
+/// <param name="Delivery">To the door or collect from our hub.</param>
+/// <param name="IsReadyToCollect">Waiting at our hub for the recipient.</param>
+/// <param name="BoxCount">How many boxes.</param>
 public sealed record ShipmentSummaryDto(
     string TrackingNumber,
     Country FromCountry,
@@ -30,7 +33,10 @@ public sealed record ShipmentSummaryDto(
     Currency Currency,
     DateTime BookedAt,
     bool CanPay,
-    bool CanCancel)
+    bool CanCancel,
+    ParcelDelivery Delivery,
+    bool IsReadyToCollect,
+    int BoxCount)
 {
     /// <summary>Maps a shipment (with items).</summary>
     /// <param name="s">The shipment.</param>
@@ -48,5 +54,15 @@ public sealed record ShipmentSummaryDto(
         s.Currency,
         s.CreatedAt,
         CanPay: s.Status == ShipmentStatus.ReceivedAtHub,
-        s.CanCancel);
+        s.CanCancel,
+        s.Delivery,
+        s.IsReadyToCollect,
+        CountBoxes(s));
+
+    /// <summary>Boxes in the parcel (measured if weighed, else declared; 1 for parcels booked before boxes).</summary>
+    public static int CountBoxes(Shipment s)
+    {
+        var boxes = s.MeasuredBoxes.Count > 0 ? s.MeasuredBoxes : s.DeclaredBoxes;
+        return boxes.Count == 0 ? 1 : boxes.Sum(b => b.Quantity);
+    }
 }

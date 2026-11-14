@@ -37,7 +37,26 @@ public sealed class ShipmentRouteConfiguration : EntityConfiguration<ShipmentRou
                .HasField("_rates")
                .UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // Parcel options: existing routes get the usual 5000 divisor, no fragile charge, no pickup, no collection hub
+        builder.Property(r => r.VolumeDivisor).IsRequired().HasDefaultValue(ShipmentRoute.DefaultVolumeDivisor);
+        builder.Property(r => r.FragileCharge).IsRequired().HasMoneyPrecision().HasDefaultValue(0m);
+        builder.Property(r => r.HomePickupCharge).HasMoneyPrecision();                      // null = no home pickup
+        builder.Property(r => r.CollectionHubAddress).HasMaxLength(ShipmentRoute.DropOffAddressMaxLength);
+        builder.Property(r => r.CollectionHubHours).HasMaxLength(ShipmentRoute.DropOffHoursMaxLength);
+
+        // Door delivery charge per destination zone, through the private list
+        builder.HasMany(r => r.ZoneCharges)
+               .WithOne()
+               .HasForeignKey(c => c.ShipmentRouteId)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(r => r.ZoneCharges)
+               .HasField("_zoneCharges")
+               .UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Ignore(r => r.Currency);    // calculated from FromCountry
+        builder.Ignore(r => r.OffersHomePickup);
+        builder.Ignore(r => r.OffersHubCollection);
 
         builder.HasIndex(r => r.IsActive);  // "Send a parcel": switched-on routes
     }

@@ -40,6 +40,30 @@ public static class ShipmentErrors
     public static readonly Error MustConfirmNoProhibitedItems = Error.Validation(
         "Shipment.MustConfirmNoProhibitedItems", "Please confirm your parcel contains no prohibited items.");
 
+    public static readonly Error NoBoxes = Error.Validation(
+        "Shipment.NoBoxes", "Please add at least one box to your parcel.");
+
+    public static readonly Error TooHeavy = Error.Validation(
+        "Shipment.TooHeavy", $"A parcel can weigh at most {Entities.Shipment.MaxWeightKg:0} kg in total. Please send it as two parcels.");
+
+    public static readonly Error HomePickupNotOffered = Error.Validation(
+        "Shipment.HomePickupNotOffered", "We don't collect from homes on this route yet. Please drop your parcel off at our hub.");
+
+    public static readonly Error HubCollectionNotOffered = Error.Validation(
+        "Shipment.HubCollectionNotOffered", "Collecting from our hub isn't available on this route. Please choose delivery to the door.");
+
+    public static readonly Error PickupAddressRequired = Error.Validation(
+        "Shipment.PickupAddressRequired", "Please give the address where we should collect your parcel.");
+
+    public static readonly Error RecipientAddressRequired = Error.Validation(
+        "Shipment.RecipientAddressRequired", "Please give the recipient's street address for delivery to the door.");
+
+    public static readonly Error LocationRequired = Error.Validation(
+        "Shipment.LocationRequired", "Please choose the recipient's state and LGA.");
+
+    public static readonly Error LocationInOtherCountry = Error.Validation(
+        "Shipment.LocationInOtherCountry", "The recipient's state must be in the country the parcel is going to.");
+
     // ---------- Paying ----------
 
     /// <summary>Paying before the parcel has been weighed at the hub.</summary>

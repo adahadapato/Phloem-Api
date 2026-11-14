@@ -26,6 +26,7 @@ public interface IShipmentRepository : IRepository<Shipment>
     /// <param name="senderId">The sender.</param>
     /// <param name="page">Which page and how many per page.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <param name="handOver">Only hub drop-offs or only home pickups; null = all.</param>
     Task<PagedResult<Shipment>> GetForSenderAsync(
         Guid senderId, PageRequest page, CancellationToken cancellationToken = default);
 
@@ -43,7 +44,7 @@ public interface IShipmentRepository : IRepository<Shipment>
     Task<PagedResult<Shipment>> GetPagedAsync(
         ShipmentStatus? status, Country? fromCountry, Country? toCountry,
         IReadOnlyCollection<Country>? coveredCountries, PageRequest page,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, ParcelHandOver? handOver = null);
 
     /// <summary>
     /// Courier → "My deliveries": the parcels given to this courier, read-only, with items. Either the ones still out

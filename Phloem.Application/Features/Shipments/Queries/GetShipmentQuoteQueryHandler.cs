@@ -1,37 +1,46 @@
 using MediatR;
+using Phloem.Application.Features.Locations.Common;
+using Phloem.Application.Features.Shipments.Common;
 using Phloem.Application.Features.Shipments.Dtos;
-using Phloem.Domain.Entities;
 using Phloem.Domain.Interfaces;
+using Phloem.Domain.Models;
 using Phloem.Domain.Shared.Errors;
 using Phloem.Domain.Shared.Results;
 
 namespace Phloem.Application.Features.Shipments.Queries;
 
 /// <summary>Handles <see cref="GetShipmentQuoteQuery"/>.</summary>
-public sealed class GetShipmentQuoteQueryHandler(IShipmentRouteRepository routes)
+public sealed class GetShipmentQuoteQueryHandler(
+    IShipmentRouteRepository routes,
+    IDeliveryZoneRepository zones,
+    RecipientLocationResolver locations)
     : IRequestHandler<GetShipmentQuoteQuery, Result<ShipmentQuoteDto>>
 {
-    /// <summary>Prices the parcel with the route's current rates (the Domain does the maths).</summary>
+    /// <summary>Prices the parcel with the route's current charges (the Domain does the maths).</summary>
     /// <param name="query">The query.</param>
-    /// <param name="ct">Cancels the database call.</param>
-    /// <returns>The quote; or <see cref="ShipmentErrors.RouteNotAvailable"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>.</returns>
+    /// <param name="ct">Cancels the database calls.</param>
+    /// <returns>
+    /// The quote; or <see cref="ShipmentErrors.RouteNotAvailable"/>, <see cref="ShipmentErrors.SpeedNotOffered"/>,
+    /// <see cref="ShipmentErrors.NoBoxes"/>, <see cref="ShipmentErrors.TooHeavy"/>,
+    /// <see cref="ShipmentErrors.HomePickupNotOffered"/>, <see cref="ShipmentErrors.HubCollectionNotOffered"/>,
+    /// <see cref="LocationErrors.RegionNotFound"/>, <see cref="ShipmentErrors.LocationInOtherCountry"/>.
+    /// </returns>
     public async Task<Result<ShipmentQuoteDto>> Handle(GetShipmentQuoteQuery query, CancellationToken ct)
     {
         var route = await routes.GetByCountriesAsync(query.FromCountry, query.ToCountry, ct);
         if (route is null) return ShipmentErrors.RouteNotAvailable;
 
-        var price = route.PriceFor(query.Speed, query.EstimatedWeightKg);
+        var zone = await locations.ZoneAsync(query.ToCountry, query.RecipientRegionId, query.RecipientRegionOrPostcode, ct);
+        if (zone.IsFailure) return zone.Error;
+
+        var options = new ParcelOptions(query.Speed, query.IsFragile, query.HandOver, query.Delivery, zone.Value);
+        var price = route.Quote(ParcelInputs.ToBoxes(query.Boxes, query.EstimatedWeightKg), options);
         if (price.IsFailure) return price.Error;
 
-        var rate = route.Rates.First(r => r.Speed == query.Speed);   // exists: PriceFor succeeded
+        string? zoneName = null;
+        if (zone.Value is not null && price.Value.DoorDeliveryCharge > 0)
+            zoneName = (await zones.GetByIdAsync(zone.Value.Value, ct))?.Name;
 
-        return new ShipmentQuoteDto(
-            query.Speed,
-            query.EstimatedWeightKg,
-            ShipmentRoute.ChargeableWeight(query.EstimatedWeightKg),
-            price.Value,
-            route.Currency,
-            rate.MinTransitDays,
-            rate.MaxTransitDays);
+        return ShipmentQuoteDto.From(query.Speed, price.Value, route.VolumeDivisor, zoneName);
     }
 }

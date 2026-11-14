@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Phloem.Application.Features.Shipments.Commands;
 using Phloem.Application.Features.Shipments.Dtos;
 using Phloem.Application.Features.Shipments.Queries;
@@ -57,8 +57,10 @@ public static class ShipmentEndpoints
         shipments.MapPost("/quote", async (GetShipmentQuoteQuery query, ISender sender, CancellationToken ct) =>
                 (await sender.Send(query, ct)).ToHttp())
             .WithName("GetShipmentQuote")
-            .WithSummary("Estimated price and transit time for a route, speed and estimated weight")
-            .WithDescription("Nothing is saved. The final price is set when the parcel is weighed at the hub.")
+            .WithSummary("Estimated price, part by part, and transit time for a route, boxes and choices")
+            .WithDescription("Each box is charged as the higher of its weight and its size (L × W × H ÷ the route's " +
+                             "divisor), rounded up to 0.5 kg. Nothing is saved. The final price is set when the parcel " +
+                             "is weighed and measured at the hub.")
             .Produces<ShipmentQuoteDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -166,7 +168,7 @@ public static class ShipmentEndpoints
         staff.MapGet("/", async ([AsParameters] GetStaffShipmentsQuery query, ISender sender, CancellationToken ct) =>
                 (await sender.Send(query, ct)).ToHttp())
             .WithName("GetStaffShipments")
-            .WithSummary("Every parcel, newest first; filter by status and/or route direction")
+            .WithSummary("Every parcel, newest first; filter by status, route direction and/or hand-over (pickups)")
             .Produces<PagedResult<StaffShipmentSummaryDto>>()
             .ProducesValidationProblem();
 
@@ -180,10 +182,12 @@ public static class ShipmentEndpoints
 
         staff.MapPost("/{trackingNumber}/receive",
                 async (string trackingNumber, ReceiveRequest body, ISender sender, CancellationToken ct) =>
-                    (await sender.Send(new ReceiveShipmentAtHubCommand(trackingNumber, body.WeighedWeightKg), ct))
+                    (await sender.Send(new ReceiveShipmentAtHubCommand(trackingNumber, body.WeighedWeightKg, body.Boxes), ct))
                         .ToHttp())
             .WithName("ReceiveShipmentAtHub")
-            .WithSummary("Parcel dropped off and weighed at the hub: sets the final price (returned)")
+            .WithSummary("Parcel received at the hub, every box weighed and measured: sets the final price (returned)")
+            .WithDescription("Send boxes (weight of one box, length, width, height in cm, quantity). Older apps may " +
+                             "send only weighedWeightKg (one box without a size).")
             .Produces<decimal>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -227,8 +231,10 @@ public static class ShipmentEndpoints
 
     // ═════════════════════════════ Request bodies ═════════════════════════════
 
-    /// <summary>Body of "received at the hub" (the parcel comes from the URL).</summary>
-    public sealed record ReceiveRequest(decimal WeighedWeightKg);
+    /// <summary>
+    /// Body of "received at the hub" (the parcel comes from the URL): the measured boxes, or (older apps) one weight.
+    /// </summary>
+    public sealed record ReceiveRequest(decimal? WeighedWeightKg, IReadOnlyList<ParcelBoxInputDto>? Boxes = null);
 
     /// <summary>Body of "next step" (the parcel comes from the URL). <see cref="Note"/> is optional.</summary>
     public sealed record ProgressRequest(ShipmentStatus NewStatus, string? Note);

@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Phloem.Application.Common.Authorization;
 using Phloem.Application.Features.Shipments.Dtos;
 using Phloem.Domain.Interfaces;
@@ -19,7 +19,7 @@ public sealed class GetStaffShipmentsQueryHandler(ICurrentUser currentUser, IShi
     {
         var page = new PageRequest { Page = query.Page, PageSize = query.PageSize };
         var paged = await shipments.GetPagedAsync(query.Status, query.FromCountry, query.ToCountry,
-                                                  currentUser.CountryLimit(), page, ct);
+                                                  currentUser.CountryLimit(), page, ct, query.HandOver);
 
         var items = paged.Items.Select(StaffShipmentSummaryDto.From).ToList();
         return new PagedResult<StaffShipmentSummaryDto>(items, paged.TotalCount, paged.Page, paged.PageSize);

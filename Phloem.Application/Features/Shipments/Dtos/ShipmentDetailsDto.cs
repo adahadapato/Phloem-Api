@@ -1,4 +1,4 @@
-using Phloem.Application.Features.Deliveries.Dtos;
+﻿using Phloem.Application.Features.Deliveries.Dtos;
 using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 
@@ -35,6 +35,26 @@ namespace Phloem.Application.Features.Shipments.Dtos;
 /// <param name="NeedsRefund">Paid, then cancelled.</param>
 /// <param name="CourierName">Who is delivering it (or delivered it); null until it's out for delivery.</param>
 /// <param name="DeliveryProof">The photo and handover details; null until delivered.</param>
+/// <param name="DeclaredBoxes">The boxes as the sender described them.</param>
+/// <param name="MeasuredBoxes">The boxes as weighed and measured at the hub (empty until then).</param>
+/// <param name="EstimatedChargeableWeightKg">What the declared boxes are charged as.</param>
+/// <param name="ChargeableWeightKg">What the measured boxes are charged as; null until weighed.</param>
+/// <param name="VolumeDivisor">The route's size divisor.</param>
+/// <param name="IsFragile">"Fragile: handle with care".</param>
+/// <param name="HandOver">Hub drop-off or home pickup.</param>
+/// <param name="PickupAddressLine">Home pickup street, or null.</param>
+/// <param name="PickupCity">Home pickup city, or null.</param>
+/// <param name="PickupRegionOrPostcode">Home pickup postcode, or null.</param>
+/// <param name="PickupNotes">Notes for the pickup driver, or null.</param>
+/// <param name="Delivery">To the door or collect from our hub.</param>
+/// <param name="CollectionHubAddress">Where to collect it (hub collection only).</param>
+/// <param name="CollectionHubHours">The collection hub's hours (hub collection only).</param>
+/// <param name="IsReadyToCollect">Waiting at our hub for the recipient.</param>
+/// <param name="RecipientDistrictName">The recipient's LGA, e.g. "Eti-Osa", or null.</param>
+/// <param name="FreightCharge">Base charge + price per kg × chargeable weight.</param>
+/// <param name="FragileCharge">Fragile charge.</param>
+/// <param name="HomePickupCharge">Home pickup charge.</param>
+/// <param name="DoorDeliveryCharge">Door delivery charge.</param>
 public sealed record ShipmentDetailsDto(
     string TrackingNumber,
     Country FromCountry,
@@ -65,7 +85,27 @@ public sealed record ShipmentDetailsDto(
     bool CanPay,
     bool NeedsRefund,
     string? CourierName,
-    DeliveryProofDto? DeliveryProof)
+    DeliveryProofDto? DeliveryProof,
+    IReadOnlyList<ShipmentBoxDto> DeclaredBoxes,
+    IReadOnlyList<ShipmentBoxDto> MeasuredBoxes,
+    decimal EstimatedChargeableWeightKg,
+    decimal? ChargeableWeightKg,
+    int VolumeDivisor,
+    bool IsFragile,
+    ParcelHandOver HandOver,
+    string? PickupAddressLine,
+    string? PickupCity,
+    string? PickupRegionOrPostcode,
+    string? PickupNotes,
+    ParcelDelivery Delivery,
+    string? CollectionHubAddress,
+    string? CollectionHubHours,
+    bool IsReadyToCollect,
+    string? RecipientDistrictName,
+    decimal FreightCharge,
+    decimal FragileCharge,
+    decimal HomePickupCharge,
+    decimal DoorDeliveryCharge)
 {
     /// <summary>Maps a shipment (with items and timeline).</summary>
     /// <param name="s">The shipment.</param>
@@ -102,5 +142,25 @@ public sealed record ShipmentDetailsDto(
         CanPay: s.Status == ShipmentStatus.ReceivedAtHub,
         s.NeedsRefund,
         s.CourierName,
-        proof);
+        proof,
+        s.DeclaredBoxes.Select(b => ShipmentBoxDto.From(b, route?.VolumeDivisor ?? ShipmentRoute.DefaultVolumeDivisor)).ToList(),
+        s.MeasuredBoxes.Select(b => ShipmentBoxDto.From(b, route?.VolumeDivisor ?? ShipmentRoute.DefaultVolumeDivisor)).ToList(),
+        s.EstimatedChargeableWeightKg,
+        s.ChargeableWeightKg,
+        route?.VolumeDivisor ?? ShipmentRoute.DefaultVolumeDivisor,
+        s.IsFragile,
+        s.HandOver,
+        s.PickupAddressLine,
+        s.PickupCity,
+        s.PickupRegionOrPostcode,
+        s.PickupNotes,
+        s.Delivery,
+        s.Delivery == ParcelDelivery.CollectFromHub ? route?.CollectionHubAddress : null,
+        s.Delivery == ParcelDelivery.CollectFromHub ? route?.CollectionHubHours : null,
+        s.IsReadyToCollect,
+        s.RecipientDistrictName,
+        s.FreightCharge,
+        s.FragileCharge,
+        s.HomePickupCharge,
+        s.DoorDeliveryCharge);
 }

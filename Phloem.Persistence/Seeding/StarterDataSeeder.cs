@@ -19,6 +19,8 @@ namespace Phloem.Persistence.Seeding;
 ///   first line "# Title" is the title; the rest is the text. Each type is seeded only if it has no version
 ///   yet.</description></item>
 ///   <item><description>What can be sent: the items parcels may not contain, or only with a condition.</description></item>
+///   <item><description>Locations: each country's states / LGAs, starter delivery zones and towns, from
+///   <c>locations/*.json</c> (see <see cref="LocationSeeder"/>).</description></item>
 /// </list>
 /// </summary>
 /// <remarks>
@@ -143,10 +145,15 @@ internal static class StarterDataSeeder
             if (data.ParcelItemRules.Count > 0) seeded.Add($"{data.ParcelItemRules.Count} parcel item rules");
         }
 
-        if (seeded.Count == 0) return;
+        if (seeded.Count > 0)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Seeded starter data: {Blocks}", string.Join(", ", seeded));
+        }
 
-        await context.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Seeded starter data: {Blocks}", string.Join(", ", seeded));
+        // 7. Locations: states / LGAs / zones / towns per country, from locations/*.json (own save per country)
+        var locationsFolder = Path.GetDirectoryName(FullPath(settings.StarterDataPath)) ?? string.Empty;
+        await LocationSeeder.SeedAsync(context, locationsFolder, logger, cancellationToken);
     }
 
     /// <summary>A relative path is read from the app's folder (where the build copies Seeding/Data).</summary>

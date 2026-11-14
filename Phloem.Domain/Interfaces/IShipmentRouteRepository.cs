@@ -22,4 +22,7 @@ public interface IShipmentRouteRepository : IRepository<ShipmentRoute>
     /// <summary>Admin → Shipping routes: every route, on or off, with rates.</summary>
     /// <param name="cancellationToken">Cancels the database call.</param>
     Task<IReadOnlyList<ShipmentRoute>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Every route with its rates and zone charges, tracked for changes (e.g. removing a deleted zone's charges).</summary>
+    Task<IReadOnlyList<ShipmentRoute>> GetAllForUpdateAsync(CancellationToken cancellationToken = default);
 }

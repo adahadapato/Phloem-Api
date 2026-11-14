@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Phloem.Application.Features.ShipmentRoutes.Commands;
 using Phloem.Application.Features.ShipmentRoutes.Dtos;
 using Phloem.Application.Features.ShipmentRoutes.Queries;
@@ -102,6 +102,42 @@ public static class ShipmentRouteEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ───────────────────────────── 3. Parcel options ─────────────────────────────
+
+        admin.MapPut("/{fromCountry}/{toCountry}/parcel-options",
+                async (Country fromCountry, Country toCountry, ParcelOptionsRequest body, ISender sender,
+                       CancellationToken ct) =>
+                    (await sender.Send(new UpdateShipmentRouteParcelOptionsCommand(fromCountry, toCountry,
+                        body.VolumeDivisor, body.FragileCharge, body.HomePickupCharge, body.CollectionHubAddress,
+                        body.CollectionHubHours), ct)).ToHttp())
+            .WithName("UpdateShipmentRouteParcelOptions")
+            .WithSummary("Size divisor, fragile charge, home pickup (null = off) and destination collection hub (blank = off)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ───────────────────────────── 4. Door delivery per zone ─────────────────────────────
+
+        admin.MapPut("/{fromCountry}/{toCountry}/zones/{zoneId:guid}",
+                async (Country fromCountry, Country toCountry, Guid zoneId, ZoneChargeRequest body, ISender sender,
+                       CancellationToken ct) =>
+                    (await sender.Send(new SetShipmentZoneChargeCommand(fromCountry, toCountry, zoneId,
+                                                                        body.DoorDeliveryCharge), ct)).ToHttp())
+            .WithName("SetShipmentZoneCharge")
+            .WithSummary("Door delivery charge for a zone of the destination country (route's currency)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin.MapDelete("/{fromCountry}/{toCountry}/zones/{zoneId:guid}",
+                async (Country fromCountry, Country toCountry, Guid zoneId, ISender sender, CancellationToken ct) =>
+                    (await sender.Send(new RemoveShipmentZoneChargeCommand(fromCountry, toCountry, zoneId), ct)).ToHttp())
+            .WithName("RemoveShipmentZoneCharge")
+            .WithSummary("Remove a zone's door delivery charge (door delivery there then costs nothing extra)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     // ═════════════════════════════ Request bodies ═════════════════════════════
@@ -115,4 +151,11 @@ public static class ShipmentRouteEndpoints
     /// <summary>Body of "set a rate" (route and speed come from the URL). Amounts are in the origin's currency.</summary>
     public sealed record ShipmentRateRequest(decimal BaseCharge, decimal PricePerKg, int MinTransitDays,
                                              int MaxTransitDays);
+
+    /// <summary>Body of "parcel options" (the route comes from the URL). Amounts are in the origin's currency.</summary>
+    public sealed record ParcelOptionsRequest(int VolumeDivisor, decimal FragileCharge, decimal? HomePickupCharge,
+                                              string? CollectionHubAddress, string? CollectionHubHours);
+
+    /// <summary>Body of "door delivery charge for a zone" (route and zone come from the URL).</summary>
+    public sealed record ZoneChargeRequest(decimal DoorDeliveryCharge);
 }

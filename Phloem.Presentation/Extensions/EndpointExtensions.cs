@@ -1,3 +1,4 @@
+﻿using Phloem.Presentation.Endpoints.Locations;
 using Phloem.Presentation.Endpoints.Auth;
 using Phloem.Presentation.Endpoints.Commissions;
 using Phloem.Presentation.Endpoints.ContactUs;
@@ -49,6 +50,7 @@ public static class EndpointExtensions
         api.MapOrderEndpoints();             // /api/orders           + /api/shops/mine/orders
         api.MapAdminOrderEndpoints();        //                         /api/admin/orders (read-only)
         api.MapShipmentEndpoints();          // /api/shipments + /api/track + /api/staff/shipments
+        api.MapLocationEndpoints();          // /api/locations        + /api/admin/locations (zones, towns)
         api.MapUserEndpoints();              //                         /api/admin/users (suspend / reinstate)
         api.MapStaffEndpoints();             //                         /api/admin/staff + /api/admin/audit
         api.MapApprovalEndpoints();          //                         /api/admin/approvals (two-person rule)

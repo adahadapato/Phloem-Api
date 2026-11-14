@@ -18,7 +18,8 @@ internal sealed class ShipmentRepository(PhloemDbContext context)
     /// <inheritdoc />
     protected override IQueryable<Shipment> WithChildren(IQueryable<Shipment> query) =>
         query.Include(s => s.Items)
-             .Include(s => s.Timeline);
+             .Include(s => s.Timeline)
+             .Include(s => s.Boxes);
 
     // ───────────────────────────── 1. Single shipment ─────────────────────────────
 
@@ -53,7 +54,8 @@ internal sealed class ShipmentRepository(PhloemDbContext context)
     /// <inheritdoc />
     public Task<PagedResult<Shipment>> GetPagedAsync(ShipmentStatus? status, Country? fromCountry, Country? toCountry,
                                                      IReadOnlyCollection<Country>? coveredCountries, PageRequest page,
-                                                     CancellationToken cancellationToken = default)
+                                                     CancellationToken cancellationToken = default,
+                                                     ParcelHandOver? handOver = null)
     {
         IQueryable<Shipment> query = WithChildren(Set.AsNoTracking());
 
@@ -66,6 +68,7 @@ internal sealed class ShipmentRepository(PhloemDbContext context)
         if (status is not null) query = query.Where(s => s.Status == status);
         if (fromCountry is not null) query = query.Where(s => s.FromCountry == fromCountry);
         if (toCountry is not null) query = query.Where(s => s.ToCountry == toCountry);
+        if (handOver is not null) query = query.Where(s => s.HandOver == handOver);
 
         return ToPagedAsync(query.OrderByDescending(s => s.CreatedAt), page, cancellationToken);
     }
