@@ -1,4 +1,4 @@
-namespace Phloem.Domain.Enums;
+﻿namespace Phloem.Domain.Enums;
 
 /// <summary>What a staff member (or admin) did, as recorded in the staff audit log.</summary>
 /// <remarks>
@@ -86,5 +86,11 @@ public enum StaffAction
     ChatViewed = 26,
 
     /// <summary>Marked a reported order chat as dealt with.</summary>
-    ChatReportClosed = 27
+    ChatReportClosed = 27,
+
+    /// <summary>Took a published review down.</summary>
+    ReviewHidden = 28,
+
+    /// <summary>Put a hidden review back up.</summary>
+    ReviewShown = 29
 }

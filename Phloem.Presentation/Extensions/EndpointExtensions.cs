@@ -21,6 +21,7 @@ using Phloem.Presentation.Endpoints.Approvals;
 using Phloem.Presentation.Endpoints.Seo;
 using Phloem.Presentation.Endpoints.Moderation;
 using Phloem.Presentation.Endpoints.Chat;
+using Phloem.Presentation.Endpoints.Reviews;
 using Phloem.Presentation.Settings.Realtime;
 
 namespace Phloem.Presentation.Extensions;
@@ -58,6 +59,7 @@ public static class EndpointExtensions
         api.MapSeoEndpoints();               // /api/seo              + /api/admin/seo
         api.MapModerationEndpoints();        //                         /api/admin/moderation
         api.MapChatEndpoints();              // /api/orders/{n}/chat + /api/me/chats + /api/admin/chats
+        api.MapReviewEndpoints();            // /api/orders/{n}/review + /api/shipments/{t}/review + /api/reviews + /api/admin/reviews
         api.MapLegalEndpoints();             // /api/legal            + /api/admin/legal
         api.MapParcelItemRuleEndpoints();    // /api/parcel-rules     + /api/admin/parcel-rules
         api.MapContactEndpoints();           // /api/contact          + /api/admin/contact-messages

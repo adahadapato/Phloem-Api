@@ -70,6 +70,8 @@ public sealed class OrderConfiguration : EntityConfiguration<Order>
         builder.Property(o => o.DeclinedByShop).IsRequired();
         builder.Property(o => o.DeclineReason).HasMaxLength(Order.DeclineReasonMaxLength);
         builder.Property(o => o.DeliveredAtUtc);
+        builder.Property(o => o.ReviewInvitedAtUtc);
+        builder.HasIndex(o => new { o.Status, o.ReviewInvitedAtUtc, o.DeliveredAtUtc });
 
         // ---------- Courier & proof of delivery ----------
         builder.HasCourier(o => o.CourierId);

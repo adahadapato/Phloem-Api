@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Phloem.Application.Common.Authorization;
 using Phloem.Application.Features.Moderation.Dtos;
 using Phloem.Domain.Enums;
@@ -44,6 +44,11 @@ public sealed class GetModerationQueueQueryHandler(
             else if (c.Kind == ModerationKind.ShopName && await vendors.GetByIdAsync(c.TargetId, ct) is { } shop)
             {
                 title = shop.Name; shopId = shop.Id; shopName = shop.Name; live = shop.IsVisibleToBuyers;
+            }
+            else if (c.Kind == ModerationKind.Review)
+            {
+                // "4 stars · food order from Mama's Kitchen" (the comment is in Text)
+                title = c.Text.Split('\n')[0]; shopId = null; shopName = null; live = false;
             }
             else
             {

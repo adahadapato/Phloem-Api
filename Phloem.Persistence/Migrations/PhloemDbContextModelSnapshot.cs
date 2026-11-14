@@ -1046,6 +1046,9 @@ namespace Phloem.Persistence.Migrations
                     b.Property<DateTime>("PlacedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ReviewInvitedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal?>("SellerEarnings")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1080,6 +1083,8 @@ namespace Phloem.Persistence.Migrations
                     b.HasIndex("CustomerId", "PlacedAtUtc");
 
                     b.HasIndex("Status", "PlacedAtUtc");
+
+                    b.HasIndex("Status", "ReviewInvitedAtUtc", "DeliveredAtUtc");
 
                     b.HasIndex("VendorId", "Status", "PaidAtUtc");
 
@@ -1488,6 +1493,93 @@ namespace Phloem.Persistence.Migrations
                     b.ToTable("Regions", (string)null);
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.Review", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PlaceText")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ShipmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ShowPublicly")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("StaffNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasFilter("[OrderId] IS NOT NULL");
+
+                    b.HasIndex("ShipmentId")
+                        .IsUnique()
+                        .HasFilter("[ShipmentId] IS NOT NULL");
+
+                    b.HasIndex("Status", "Kind", "PublishedAtUtc");
+
+                    b.HasIndex("VendorId", "Status", "PublishedAtUtc");
+
+                    b.ToTable("Reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reviews_Stars", "[Stars] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.SeoEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1732,6 +1824,9 @@ namespace Phloem.Persistence.Migrations
                     b.Property<Guid?>("RecipientTownId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ReviewInvitedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("SenderId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1789,6 +1884,8 @@ namespace Phloem.Persistence.Migrations
                     b.HasIndex("HandOver", "Status");
 
                     b.HasIndex("SenderId", "CreatedAt");
+
+                    b.HasIndex("Status", "ReviewInvitedAtUtc", "DeliveredAtUtc");
 
                     b.HasIndex("Status", "FromCountry", "ToCountry", "CreatedAt");
 

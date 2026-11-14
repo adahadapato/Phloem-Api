@@ -111,4 +111,7 @@ public static class CacheTags
 
     /// <summary>States / regions, LGAs / districts and delivery zones (they hardly ever change).</summary>
     public const string Locations = "locations";
+
+    /// <summary>Public reviews (Home, Send a parcel, shop pages).</summary>
+    public const string Reviews = "reviews";
 }

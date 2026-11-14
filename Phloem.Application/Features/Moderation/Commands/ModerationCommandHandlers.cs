@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Phloem.Application.Features.Moderation.Common;
 using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
@@ -14,6 +14,7 @@ public sealed class DecideModerationCommandHandler(
     IModerationCheckRepository checks,
     IDishRepository dishes,
     IVendorRepository vendors,
+    IReviewRepository reviews,
     IAiCallLogRepository aiCalls,
     IStaffAuditRepository audit,
     IUnitOfWork unitOfWork,
@@ -45,6 +46,18 @@ public sealed class DecideModerationCommandHandler(
             }
             if (command.Approve) dish.ApproveText(); else dish.RejectText(command.Reason!);
             target = $"Dish {dish.Name} ({dish.Vendor.Name})";
+        }
+        else if (check.Kind == ModerationKind.Review)
+        {
+            var review = await reviews.GetByIdAsync(check.TargetId, ct);
+            if (review is null || review.Status != ReviewStatus.WaitingForStaff)
+            {
+                check.Replace();
+                await unitOfWork.SaveChangesAsync(ct);
+                return ModerationErrors.NoLongerWaiting;
+            }
+            if (command.Approve) review.Publish(now); else review.Reject(command.Reason!);
+            target = $"Review by {review.DisplayName} · {review.PlaceText}";
         }
         else
         {

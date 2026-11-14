@@ -326,4 +326,12 @@ internal sealed class OrderRepository(PhloemDbContext context)
 
         return ToPagedAsync(WithChildren(query).OrderByDescending(o => o.PlacedAtUtc), page, cancellationToken);
     }
+
+    /// <inheritdoc />
+    /// <remarks>Tracked (the handler marks them invited). Without children: the email only needs the numbers and names.</remarks>
+    public async Task<IReadOnlyList<Order>> GetToInviteForReviewAsync(DateTime deliveredAfter, DateTime deliveredBefore,
+                                                                    int take, CancellationToken cancellationToken = default) =>
+        await Set.Where(x => x.Status == OrderStatus.Delivered && x.ReviewInvitedAtUtc == null
+                             && x.DeliveredAtUtc >= deliveredAfter && x.DeliveredAtUtc <= deliveredBefore)
+                 .OrderBy(x => x.DeliveredAtUtc).Take(take).ToListAsync(cancellationToken);
 }

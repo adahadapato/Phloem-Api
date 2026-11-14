@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Phloem.Domain.Constants;
 using Phloem.Domain.Entities;
@@ -20,6 +20,8 @@ namespace Phloem.Application.Features.Moderation.Common;
 ///   goes to the queue.</description></item>
 ///   <item><description><b>Dish name suggestion:</b> advice shown next to it on Admin → Dish names.</description></item>
 ///   <item><description><b>Contact message:</b> spam moves to the Spam tab; urgent and a summary show in the inbox.</description></item>
+///   <item><description><b>Review comment:</b> OK → published at once. Needs a look / Not allowed / not checked → waits
+///   for a person (user's decision, 14 Nov 2026). The stars count either way.</description></item>
 /// </list>
 /// <para><b>When the AI can't check</b> (off, spend cap, or failed 3 times): dishes go to a person (decided
 /// 3 Nov 2026), live shops' names too; advice-only checks finish unchecked.</para>
@@ -32,7 +34,9 @@ public sealed class ModerationRunner(
     IVendorRepository vendors,
     IDishCatalogRepository catalog,
     IContactMessageRepository messages,
+    IReviewRepository reviews,
     IAiJsonClient ai,
+    TimeProvider time,
     IModerationSettingsProvider settings,
     IUnitOfWork unitOfWork,
     ILogger<ModerationRunner> logger)
@@ -144,6 +148,21 @@ public sealed class ModerationRunner(
                 return aiDown;
             }
 
+            case ModerationKind.Review:
+            {
+                var review = await reviews.GetByIdAsync(check.TargetId, ct);
+                if (review is null || review.Status != ReviewStatus.Checking) { check.Replace(); return aiDown; }
+                var input = JsonSerializer.Serialize(new
+                {
+                    stars = review.Stars,
+                    about = review.Kind == ReviewKind.Order ? review.PlaceText : "parcel",
+                    comment = review.Comment
+                });
+                return await AskVerdictAsync(check, AiPrompts.ReviewCheck, input, $"Review by {review.DisplayName}", aiDown,
+                    needsPerson: v => v != ModerationVerdict.Ok || settings.HoldAll,
+                    apply: toPerson => { if (toPerson) review.SendToStaff(); else review.Publish(time.GetUtcNow().UtcDateTime); },
+                    whenNotChecked: () => { review.SendToStaff(); return true; }, ct);
+            }
             default:
                 check.Replace();
                 return aiDown;

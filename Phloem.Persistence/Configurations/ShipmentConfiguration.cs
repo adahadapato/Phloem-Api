@@ -102,6 +102,8 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Property(s => s.NoProhibitedItemsConfirmedAtUtc).IsRequired();
         builder.Property(s => s.PaidAtUtc);
         builder.Property(s => s.DeliveredAtUtc);
+        builder.Property(s => s.ReviewInvitedAtUtc);
+        builder.HasIndex(s => new { s.Status, s.ReviewInvitedAtUtc, s.DeliveredAtUtc });
         builder.Property(s => s.CancelledAtUtc);
 
         // ---------- Courier & proof of delivery ----------

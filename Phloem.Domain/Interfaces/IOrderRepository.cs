@@ -173,4 +173,11 @@ public interface IOrderRepository : IRepository<Order>
     /// <param name="cancellationToken">Stops the query.</param>
     Task<PagedResult<Order>> GetAdminPagedAsync(AdminOrderFilter filter, IReadOnlyCollection<Country>? coveredCountries,
                                                PageRequest page, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Delivered orders to invite for a review: delivered between <paramref name="deliveredAfter"/> and
+    /// <paramref name="deliveredBefore"/>, not invited yet; oldest first; tracked for changes.
+    /// </summary>
+    Task<IReadOnlyList<Order>> GetToInviteForReviewAsync(DateTime deliveredAfter, DateTime deliveredBefore, int take,
+                                                          CancellationToken cancellationToken = default);
 }

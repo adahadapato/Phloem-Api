@@ -56,4 +56,11 @@ public interface IShipmentRepository : IRepository<Shipment>
     /// <param name="cancellationToken">Cancels the database call.</param>
     Task<IReadOnlyList<Shipment>> GetForCourierAsync(
         Guid courierId, DateTime? deliveredSinceUtc, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Delivered parcels to invite for a review: delivered between <paramref name="deliveredAfter"/> and
+    /// <paramref name="deliveredBefore"/>, not invited yet; oldest first; tracked for changes.
+    /// </summary>
+    Task<IReadOnlyList<Shipment>> GetToInviteForReviewAsync(DateTime deliveredAfter, DateTime deliveredBefore, int take,
+                                                          CancellationToken cancellationToken = default);
 }

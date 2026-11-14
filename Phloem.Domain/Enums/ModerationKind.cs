@@ -1,4 +1,4 @@
-namespace Phloem.Domain.Enums;
+﻿namespace Phloem.Domain.Enums;
 
 /// <summary>What a moderation check is about.</summary>
 public enum ModerationKind
@@ -13,5 +13,8 @@ public enum ModerationKind
     DishNameSuggestion = 3,
 
     /// <summary>A Contact us message (spam, urgent, summary).</summary>
-    ContactMessage = 4
+    ContactMessage = 4,
+
+    /// <summary>A review's comment (spam, rude words, personal details). Clean ones go live at once.</summary>
+    Review = 5
 }

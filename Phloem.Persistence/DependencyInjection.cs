@@ -143,6 +143,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IShipmentRouteRepository, ShipmentRouteRepository>();
         services.AddScoped<IShipmentRepository, ShipmentRepository>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IParcelItemRuleRepository, ParcelItemRuleRepository>();
         services.AddScoped<IRegionRepository, RegionRepository>();
         services.AddScoped<IDistrictRepository, DistrictRepository>();

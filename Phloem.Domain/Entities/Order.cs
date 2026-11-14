@@ -162,6 +162,12 @@ public class Order : Entity<Guid>
     /// <summary>When the order was delivered; null until then.</summary>
     public DateTime? DeliveredAtUtc { get; private set; }
 
+    /// <summary>When the "How did we do?" review email was sent (once); null until then.</summary>
+    public DateTime? ReviewInvitedAtUtc { get; private set; }
+
+    /// <summary>The review invitation was sent (or skipped): never ask again.</summary>
+    public void MarkReviewInvited(DateTime utcNow) => ReviewInvitedAtUtc ??= utcNow;
+
     // ---------- Delivery (courier) ----------
 
     /// <summary>
