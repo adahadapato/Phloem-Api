@@ -260,8 +260,20 @@ public static class AppSettings
         /// <summary>Access-token lifetime, in minutes.</summary>
         public const string ExpiryMinutes = "Jwt:ExpiryMinutes";
 
-        /// <summary>Refresh-token lifetime ("stay signed in"), in days.</summary>
+        /// <summary>Refresh-token lifetime ("stay signed in"), in days: how long a sign-in lasts unused.</summary>
         public const string RefreshTokenDays = "Jwt:RefreshTokenDays";
+
+        /// <summary>Admins and staff sign in again this many hours after signing in.</summary>
+        public const string StaffSessionHours = "Jwt:StaffSessionHours";
+
+        /// <summary>Sellers and couriers sign in again this many hours after signing in.</summary>
+        public const string SellerSessionHours = "Jwt:SellerSessionHours";
+
+        /// <summary>Admins and staff: minutes out of use before the app / website locks.</summary>
+        public const string StaffIdleMinutes = "Jwt:StaffIdleMinutes";
+
+        /// <summary>Sellers and couriers: minutes out of use before the app / website locks.</summary>
+        public const string SellerIdleMinutes = "Jwt:SellerIdleMinutes";
 
         /// <summary>Time allowed to enter the 2FA code after the password, in minutes.</summary>
         public const string TwoFactorChallengeMinutes = "Jwt:TwoFactorChallengeMinutes";

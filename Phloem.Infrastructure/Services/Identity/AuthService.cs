@@ -8,6 +8,7 @@ using Phloem.Domain.Enums;
 using Phloem.Domain.Interfaces;
 using Phloem.Domain.Interfaces.Identity;
 using Phloem.Domain.Models;
+using Phloem.Domain.Rules;
 using Phloem.Domain.Shared.Errors;
 using Phloem.Domain.Shared.Results;
 using Phloem.Infrastructure.Settings.Application;
@@ -178,8 +179,15 @@ internal sealed class AuthService(
             return suspended;
         }
 
-        // Rotate: new pair (with the user's CURRENT roles), old token points at its replacement
-        var session = await StartSessionAsync(user, isNewSignIn: false);
+        // Rotate: new pair (with the user's CURRENT roles), old token points at its replacement. The sign-in time is
+        // carried over, so sellers' and staff's sign-in still ends a fixed time after they signed in.
+        var session = await ContinueSessionAsync(user, stored.SignedInAtUtc);
+        if (session is null)
+        {
+            stored.Revoke(now);   // their sign-in limit has passed (e.g. 12 h for staff): password again
+            await unitOfWork.SaveChangesAsync(ct);
+            return AuthErrors.SessionExpired;
+        }
         stored.Revoke(now, session.Row.Id);
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -368,23 +376,43 @@ internal sealed class AuthService(
     /// more to change first (e.g. revoking the old token).
     /// </summary>
     /// <param name="user">The user signing in.</param>
-    /// <param name="isNewSignIn">True for password / 2FA sign-in (updates <c>LastLoginAt</c>); false for a refresh.</param>
-    private async Task<Session> StartSessionAsync(ApplicationUser user, bool isNewSignIn)
+    /// <param name="isNewSignIn">True for password / 2FA / Google sign-in (updates <c>LastLoginAt</c>); false for a
+    /// refresh (use <see cref="ContinueSessionAsync"/> instead).</param>
+    private async Task<Session> StartSessionAsync(ApplicationUser user, bool isNewSignIn) =>
+        await MakeSessionAsync(user, signedInAtUtc: null, isNewSignIn)
+        ?? throw new InvalidOperationException("A new sign-in always gets a refresh token.");
+
+    /// <summary>A refresh: like <see cref="StartSessionAsync"/>, keeping the original sign-in time.</summary>
+    /// <param name="user">The user.</param>
+    /// <param name="signedInAtUtc">From the token being replaced.</param>
+    /// <returns>Null when their sign-in limit has passed (<see cref="SessionPolicy"/>): they must sign in again.</returns>
+    private Task<Session?> ContinueSessionAsync(ApplicationUser user, DateTime signedInAtUtc) =>
+        MakeSessionAsync(user, signedInAtUtc, isNewSignIn: false);
+
+    /// <summary>
+    /// The pair itself. How long the refresh token lasts depends on the user's CURRENT roles
+    /// (<see cref="SessionPolicy"/>): buyers 30 days unused; sellers / couriers 7 days and staff 12 hours from signing
+    /// in (from settings). The lock minutes for the app / website go with the tokens.
+    /// </summary>
+    private async Task<Session?> MakeSessionAsync(ApplicationUser user, DateTime? signedInAtUtc, bool isNewSignIn)
     {
         var roles = (await users.GetRolesAsync(user)).ToArray();
         var staff = await staffAccess.ReadAsync(user.Id, roles);   // re-read every time: Staff page changes apply
+        var kind = SessionPolicy.KindFor(roles);
 
+        var refresh = tokenGenerator.CreateRefreshToken(kind, signedInAtUtc);
+        if (refresh is null) return null;
         var access = tokenGenerator.CreateAccessToken(user, roles, staff);
-        var refresh = tokenGenerator.CreateRefreshToken();
 
-        var row = new RefreshToken(user.Id, refresh.Value, refresh.IssuedAtUtc, refresh.ExpiresAtUtc);
+        var row = new RefreshToken(user.Id, refresh.Value, refresh.IssuedAtUtc, refresh.ExpiresAtUtc, signedInAtUtc);
         refreshTokens.Add(row);
 
         if (isNewSignIn) user.LastLoginAt = access.IssuedAtUtc;
 
         var tokens = new AuthTokens(access.Value, access.ExpiresAtUtc,
                                     refresh.Value, refresh.ExpiresAtUtc,
-                                    user.Id, roles, staff.Permissions, staff.Countries);
+                                    user.Id, roles, staff.Permissions, staff.Countries,
+                                    kind, SessionPolicy.LockAfterMinutes(kind, tokenGenerator.SessionLimits));
         return new Session(tokens, row);
     }
 

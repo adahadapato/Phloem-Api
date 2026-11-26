@@ -297,7 +297,7 @@ All keys are documented in `Phloem.Domain/Constants/AppSettings.cs`. Settings ar
 |---|---|---|
 | `AppSettings` | `ApiBaseUrl`, `WebsiteBaseUrl` (no trailing slash) — used for file links and links in emails | — |
 | `ConnectionStrings` | `DefaultConnection` (SQL Server) | **yes** |
-| `Jwt` | `Key` (32+ chars), `Issuer`, `Audience`, `ExpiryMinutes` (15), `RefreshTokenDays` (30), `TwoFactorChallengeMinutes` (5) | `Key` |
+| `Jwt` | `Key` (32+ chars), `Issuer`, `Audience`, `ExpiryMinutes` (15), `RefreshTokenDays` (30), `StaffSessionHours` (12), `SellerSessionHours` (168), `StaffIdleMinutes` (15), `SellerIdleMinutes` (60), `TwoFactorChallengeMinutes` (5) | `Key` |
 | `Identity` | password rules (8+ chars, digit, upper, lower), lockout (5 tries → 15 min), email-confirmation and reset-link paths, authenticator issuer | — |
 | `Authentication` | `AppCallbackUrl` (`phloem://auth`), `LoginCodeSeconds`, `Google:ClientId/ClientSecret` | Google secret |
 | `Email` | `FromName`, `FromAddress`, `ReplyTo:{Support,Sellers,Shipping}`, `TeamInbox`, SMTP `Host`/`Port`/`Security`/`Username`/`Password` | `Password` |
@@ -345,6 +345,7 @@ Migrations live in `Phloem.Persistence/Migrations` and are **applied automatical
 | `AddressRecipient` | recipient name and phone on delivery addresses |
 | `AddContactMessages` | the Contact us inbox |
 | `AddTermsAcceptances` | proof of who accepted which Terms / saw which Privacy Policy |
+| `AddRefreshTokenSignedInAt` | when each sign-in started (for the staff / seller limits); open sessions count from the migration |
 
 Add one after changing an entity or a configuration:
 
@@ -383,7 +384,20 @@ restart. **Turn `DemoDataEnabled` off before launch.**
 | Sign out | `POST /api/auth/logout` | revokes the refresh token |
 | Google | `GET /api/auth/external/google` → callback → `POST /api/auth/external/exchange` | the app receives a short-lived login code at `phloem://auth`; switched on when `Authentication:Google` is set |
 
-- **Access tokens** (JWT) last **15 minutes**; **refresh tokens** last **30 days**.
+- **Access tokens** (JWT) last **15 minutes**; **refresh tokens** last **30 days** of not being used.
+- **Stricter sign-in for staff and sellers** (`Domain/Rules/SessionPolicy`, 26 Nov 2026). The strictest role wins:
+
+  | Kind (`SessionKind`) | Roles | Sign in again | App / website locks after |
+  |---|---|---|---|
+  | `Staff` | Admin + every job role | 12 h after signing in (`Jwt:StaffSessionHours`) | 15 min out of use (`Jwt:StaffIdleMinutes`) |
+  | `Seller` | Seller, Courier | 7 days after signing in (`Jwt:SellerSessionHours`) | 60 min (`Jwt:SellerIdleMinutes`) |
+  | `Buyer` | everyone else | 30 days unused (`Jwt:RefreshTokenDays`) | never |
+
+  "After signing in" = after the password / two-step / Google sign-in: `RefreshToken.SignedInAtUtc` is copied to
+  every renewal, so using the app non-stop doesn't extend it. Past the limit, `/refresh` answers
+  `Auth.SessionExpired` (401). Every sign-in and renewal returns `sessionKind` and `lockAfterMinutes` so the app
+  and website apply the lock and don't keep staff / seller sign-ins when they close (a fingerprint / Face ID scan
+  can unlock the app, but doesn't restart the 12 h / 7 day clock).
 - **Lockout** after 5 wrong passwords, for 15 minutes. Passwords: 8+ characters with a digit, an upper-case and a
   lower-case letter.
 - Email confirmation and password reset links point at the website (`/confirm-email`, `/reset-password`); they rely

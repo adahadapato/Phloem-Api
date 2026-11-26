@@ -2,6 +2,7 @@
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Phloem.Domain.Constants;
+using Phloem.Domain.Models;
 
 namespace Phloem.Infrastructure.Settings.Identity;
 
@@ -41,9 +42,29 @@ public sealed class JwtSettings
     [Range(1, 1440)]
     public int ExpiryMinutes { get; set; } = 15;
 
-    /// <summary>Refresh-token lifetime in days (1–365).</summary>
+    /// <summary>Refresh-token lifetime in days (1–365): how long a sign-in lasts without being used.</summary>
     [Range(1, 365)]
     public int RefreshTokenDays { get; set; } = 30;
+
+    /// <summary>Admins and staff sign in again this many hours after signing in (1–720). Default 12.</summary>
+    [Range(1, 720)]
+    public int StaffSessionHours { get; set; } = 12;
+
+    /// <summary>Sellers and couriers sign in again this many hours after signing in (1–8760). Default 168 (7 days).</summary>
+    [Range(1, 8760)]
+    public int SellerSessionHours { get; set; } = 168;
+
+    /// <summary>Admins and staff: the app / website locks after this many minutes out of use (1–1440). Default 15.</summary>
+    [Range(1, 1440)]
+    public int StaffIdleMinutes { get; set; } = 15;
+
+    /// <summary>Sellers and couriers: the app / website locks after this many minutes out of use (1–1440). Default 60.</summary>
+    [Range(1, 1440)]
+    public int SellerIdleMinutes { get; set; } = 60;
+
+    /// <summary>The limits above, for <see cref="Phloem.Domain.Rules.SessionPolicy"/>.</summary>
+    public SessionLimits ToSessionLimits() =>
+        new(RefreshTokenDays, SellerSessionHours, StaffSessionHours, SellerIdleMinutes, StaffIdleMinutes);
 
     /// <summary>Minutes allowed to type the 2FA code after the password (1–30).</summary>
     [Range(1, 30)]

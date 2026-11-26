@@ -28,6 +28,9 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         builder.HasIndex(t => t.TokenHash).IsUnique();                 // look-up on every refresh
 
         builder.Property(t => t.CreatedAtUtc).IsRequired();
+        // When the person signed in (kept through renewals). Existing rows get the time the migration runs, so
+        // sessions that were open then count from that moment.
+        builder.Property(t => t.SignedInAtUtc).IsRequired().HasDefaultValueSql("SYSUTCDATETIME()");
         builder.Property(t => t.ExpiresAtUtc).IsRequired();
         builder.Property(t => t.RevokedAtUtc);
         builder.Property(t => t.ReplacedByTokenId);

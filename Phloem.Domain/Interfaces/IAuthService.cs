@@ -1,4 +1,5 @@
-﻿using Phloem.Domain.Models;
+﻿using Phloem.Domain.Enums;
+using Phloem.Domain.Models;
 using Phloem.Domain.Shared.Results;
 
 namespace Phloem.Domain.Interfaces;
@@ -84,11 +85,14 @@ public interface IAuthService
 /// <param name="Permissions">Their staff permissions ("*" = every permission, Admin); empty when not staff. Exactly
 /// what the token carries, so the website and app can show the right menus.</param>
 /// <param name="Countries">The countries they cover as staff ("*" = every country); empty when not staff.</param>
+/// <param name="SessionKind">How strict the sign-in is (<see cref="Rules.SessionPolicy"/>).</param>
+/// <param name="LockAfterMinutes">Minutes out of use before the app / website locks; null for buyers.</param>
 public sealed record AuthTokens(
     string AccessToken, DateTime AccessTokenExpiresAt,
     string RefreshToken, DateTime RefreshTokenExpiresAt,
     Guid UserId, IReadOnlyCollection<string> Roles,
-    IReadOnlyCollection<string> Permissions, IReadOnlyCollection<string> Countries);
+    IReadOnlyCollection<string> Permissions, IReadOnlyCollection<string> Countries,
+    SessionKind SessionKind = SessionKind.Buyer, int? LockAfterMinutes = null);
 
 /// <summary>Login either finishes (Tokens) or needs a 2FA code first (ChallengeToken).</summary>
 public sealed record LoginOutcome(AuthTokens? Tokens, string? ChallengeToken)

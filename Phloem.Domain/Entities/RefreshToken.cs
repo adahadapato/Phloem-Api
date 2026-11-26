@@ -13,6 +13,9 @@ namespace Phloem.Domain.Entities;
 /// user.</para>
 /// <para><b>Not based on <see cref="Entity{TId}"/>:</b> no soft delete or audit columns. Tokens are revoked, then
 /// cleaned up once expired.</para>
+/// <para><b>Sign-in time:</b> <see cref="SignedInAtUtc"/> is when the person signed in with their password / two-step /
+/// Google, and is copied to every replacement, so <see cref="Rules.SessionPolicy"/> can end staff and seller
+/// sign-ins a fixed time after signing in however often the app renews.</para>
 /// <para>Uses only .NET's own hashing; nothing from ASP.NET Identity.</para>
 /// </remarks>
 public sealed class RefreshToken
@@ -28,9 +31,12 @@ public sealed class RefreshToken
     /// <param name="token">The raw token (only its hash is kept).</param>
     /// <param name="createdAtUtc">When it was issued.</param>
     /// <param name="expiresAtUtc">When it stops working.</param>
+    /// <param name="signedInAtUtc">When the person signed in (copied from the token being replaced at a renewal);
+    /// null = now (<paramref name="createdAtUtc"/>), for a new sign-in.</param>
     /// <exception cref="ArgumentException">A blank token.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Expiry not after creation.</exception>
-    public RefreshToken(Guid userId, string token, DateTime createdAtUtc, DateTime expiresAtUtc)
+    public RefreshToken(Guid userId, string token, DateTime createdAtUtc, DateTime expiresAtUtc,
+                        DateTime? signedInAtUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(expiresAtUtc, createdAtUtc);
@@ -40,6 +46,8 @@ public sealed class RefreshToken
         TokenHash = Hash(token);
         CreatedAtUtc = createdAtUtc;
         ExpiresAtUtc = expiresAtUtc;
+        // Never later than issuing (guards against a small clock difference between the database and the server)
+        SignedInAtUtc = signedInAtUtc is { } signedIn && signedIn < createdAtUtc ? signedIn : createdAtUtc;
     }
 
     /// <summary>Row Id.</summary>
@@ -53,6 +61,9 @@ public sealed class RefreshToken
 
     /// <summary>When it was issued (UTC).</summary>
     public DateTime CreatedAtUtc { get; private set; }
+
+    /// <summary>When the person signed in with their password / two-step / Google (UTC); the same on every renewal.</summary>
+    public DateTime SignedInAtUtc { get; private set; }
 
     /// <summary>When it stops working (UTC).</summary>
     public DateTime ExpiresAtUtc { get; private set; }

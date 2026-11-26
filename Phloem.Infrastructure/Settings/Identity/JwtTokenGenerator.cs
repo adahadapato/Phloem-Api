@@ -1,6 +1,9 @@
 ﻿using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Phloem.Domain.Enums;
+using Phloem.Domain.Models;
+using Phloem.Domain.Rules;
 using Phloem.Persistence.Configurations.Identity;
 using System.Linq;
 using System.Security.Claims;
@@ -15,7 +18,8 @@ namespace Phloem.Infrastructure.Settings.Identity;
 ///   permissions and countries for staff; short-lived
 ///   (<see cref="JwtSettings.ExpiryMinutes"/>).</description></item>
 ///   <item><description><b>Refresh token:</b> 64 random bytes, URL-safe; long-lived
-///   (<see cref="JwtSettings.RefreshTokenDays"/>). Only its hash is ever stored.</description></item>
+///   (<see cref="JwtSettings.RefreshTokenDays"/>), but for sellers and staff never past their sign-in limit
+///   (<see cref="SessionPolicy"/>). Only its hash is ever stored.</description></item>
 /// </list>
 /// </summary>
 /// <remarks>Makes tokens only; storing, rotating and revoking refresh tokens is <c>AuthService</c>'s job.</remarks>
@@ -69,13 +73,22 @@ internal sealed class JwtTokenGenerator(IOptions<JwtSettings> options, TimeProvi
     // ───────────────────────────── 2. Refresh token ─────────────────────────────
 
     /// <summary>Creates a new random refresh token (not yet stored).</summary>
-    /// <returns>The raw token (give it to the app once; store only its hash) and its lifetime.</returns>
-    public IssuedToken CreateRefreshToken()
+    /// <param name="kind">How strict the sign-in is (from the person's roles).</param>
+    /// <param name="signedInAtUtc">When the person signed in; null = now (a new sign-in).</param>
+    /// <returns>The raw token (give it to the app once; store only its hash) and its lifetime; null when the
+    /// person's sign-in limit has already passed (they must sign in again).</returns>
+    public IssuedToken? CreateRefreshToken(SessionKind kind, DateTime? signedInAtUtc = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        var endsAt = SessionPolicy.RefreshTokenEndsAt(kind, signedInAtUtc ?? now, now, SessionLimits);
+        if (endsAt <= now) return null;
+
         var value = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(RefreshTokenBytes));
-        return new IssuedToken(value, now, now.AddDays(options.Value.RefreshTokenDays));
+        return new IssuedToken(value, now, endsAt);
     }
+
+    /// <summary>The sign-in limits from settings.</summary>
+    public SessionLimits SessionLimits => options.Value.ToSessionLimits();
 }
 
 /// <summary>A token as handed to the app, with its lifetime.</summary>
