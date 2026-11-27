@@ -30,6 +30,14 @@ internal sealed class DishRepository(PhloemDbContext context)
     /// </remarks>
     public Task<PagedResult<Dish>> SearchAsync(Country? country, DishCategory? category, string? search,
                                                 Guid? vendorId, DishSort sort, PageRequest page,
+                                                CancellationToken cancellationToken = default) =>
+        SearchAsync(country, category, search, vendorId, sort, page, [], cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>The "sounds-like" names are matched by Id (indexed), OR-ed with the name / shop "contains".</remarks>
+    public Task<PagedResult<Dish>> SearchAsync(Country? country, DishCategory? category, string? search,
+                                                Guid? vendorId, DishSort sort, PageRequest page,
+                                                IReadOnlyCollection<Guid> soundsLikeNames,
                                                 CancellationToken cancellationToken = default)
     {
         IQueryable<Dish> query = Set.AsNoTracking()
@@ -47,7 +55,11 @@ internal sealed class DishRepository(PhloemDbContext context)
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(d => d.Name.Contains(term) || d.Vendor.Name.Contains(term));
+            var names = soundsLikeNames.ToList();
+            query = names.Count == 0
+                ? query.Where(d => d.Name.Contains(term) || d.Vendor.Name.Contains(term))
+                : query.Where(d => d.Name.Contains(term) || d.Vendor.Name.Contains(term)
+                                || names.Contains(d.DishCatalogId));
         }
 
         var ordered = sort switch
@@ -145,6 +157,33 @@ internal sealed class DishRepository(PhloemDbContext context)
                      && d.Vendor.Status == VendorStatus.Approved
                      && !d.Vendor.IsOwnerSuspended
                      && d.Name.Contains(term));
+        if (country is not null) query = query.Where(d => d.Country == country);
+
+        var rows = await query.GroupBy(d => d.Name)
+                              .Select(g => new { Name = g.Key, Count = g.Count() })
+                              .OrderByDescending(x => x.Count).ThenBy(x => x.Name)
+                              .Take(take)
+                              .ToListAsync(cancellationToken);
+
+        return rows.Select(r => new DishNameMatch(r.Name, r.Count)).ToList();
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Read-only, one grouped query; same "can be ordered now" rules as the listing.</remarks>
+    public async Task<IReadOnlyList<DishNameMatch>> GetNameMatchesByCatalogAsync(
+        Country? country, IReadOnlyCollection<Guid> dishCatalogIds, int take,
+        CancellationToken cancellationToken = default)
+    {
+        if (dishCatalogIds.Count == 0) return [];
+
+        var ids = dishCatalogIds.ToList();
+        var query = Set.AsNoTracking()
+            .Where(d => d.IsAvailable
+                     && !d.NeedsPriceUpdate
+                     && d.ReviewStatus == ContentReviewStatus.Approved
+                     && d.Vendor.Status == VendorStatus.Approved
+                     && !d.Vendor.IsOwnerSuspended
+                     && ids.Contains(d.DishCatalogId));
         if (country is not null) query = query.Where(d => d.Country == country);
 
         var rows = await query.GroupBy(d => d.Name)

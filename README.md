@@ -345,6 +345,7 @@ Migrations live in `Phloem.Persistence/Migrations` and are **applied automatical
 | `AddressRecipient` | recipient name and phone on delivery addresses |
 | `AddContactMessages` | the Contact us inbox |
 | `AddTermsAcceptances` | proof of who accepted which Terms / saw which Privacy Policy |
+| `AddDishPronunciation` | how each dish name is said: written guide, other spellings (JSON list), recording |
 | `AddRefreshTokenSignedInAt` | when each sign-in started (for the staff / seller limits); open sessions count from the migration |
 
 Add one after changing an entity or a configuration:
@@ -477,7 +478,7 @@ Everything is under **`/api`**. The full, always-current list with request/respo
 | GET | `/countries` | countries, currencies, flags, where parcels can go |
 | GET | `/dishes?country=&category=&search=&shopId=&sort=&page=&pageSize=` | dish listing |
 | GET | `/dishes/{id}` | a dish's page |
-| GET | `/dishes/suggest?q=&country=&take=` | search predictions (dish names, then shops) |
+| GET | `/dishes/suggest?q=&country=&take=` | search predictions (dish names, then shops); "sounds-like" names are added when few names contain the text |
 | GET | `/dishes/popular?country=&take=` | "Popular in …" (signed out) |
 | GET | `/shops` · `/shops/top` · `/shops/{id}` | shops |
 | GET | `/dish-catalog` 🔒 · POST `/dish-catalog/suggestions` 🔒 | the dish-name list (sellers) / suggest a name |
@@ -557,7 +558,7 @@ Everything is under **`/api`**. The full, always-current list with request/respo
 |---|---|
 | Shops | GET `/shops` · `/shops/pending` · `/shops/stats` · `/shops/{id}` · `/shops/{id}/documents/{docId}/link`; POST `/shops/{id}/approve` · `/reject` · `/documents/{docId}/review`; PUT `/shops/{id}/verified` · `/blocked` |
 | Users | GET `/users`; POST `/users/{id}/suspend` · `/reinstate`; PUT/DELETE `/users/{id}/roles/{role}` |
-| Dish names | GET `/dish-catalog` · `/dish-catalog/suggestions`; POST `/dish-catalog/{id}/approve` · `/reject`; PUT `/dish-catalog/{id}/price-ranges/{country}` |
+| Dish names | GET `/dish-catalog` · `/dish-catalog/suggestions`; POST `/dish-catalog/{id}/approve` · `/reject`; PUT `/dish-catalog/{id}/price-ranges/{country}`; PUT `/dish-catalog/{id}/pronunciation` (guide + other spellings); POST · DELETE `/dish-catalog/{id}/pronunciation/audio` (m4a / mp3 / wav, max 2 MB) |
 | Commission | GET `/commissions`; PUT `/commissions/{country}` |
 | Delivery pricing | GET `/delivery-pricing`; PUT `/delivery-pricing/{country}` · `/{country}/windows/{window}`; DELETE `/{country}/windows/{window}` |
 | Shipping routes | GET/POST `/shipment-routes`; PUT `/{from}/{to}/drop-off` · `/active` · `/rates/{speed}`; DELETE `/{from}/{to}/rates/{speed}` |
@@ -569,6 +570,17 @@ Everything is under **`/api`**. The full, always-current list with request/respo
 Plus `GET /health` (outside `/api`, not in Swagger) and signed `/private-files/…` links.
 
 ---
+
+### "Sounds-like" search and dish pronunciation (27 Nov 2026)
+
+- Each dish name can have a written **pronunciation guide** ("WAH-chay"), up to 10 **other spellings** ("jolof",
+  "whatchy") and a short **recording** (public storage, `dish-pronunciations/`). Staff set them through the admin
+  dish-name endpoints; the seller picker (`GET /dish-catalog`), the admin list and the dish page (`GET /dishes/{id}`)
+  return `pronunciationGuide` + `pronunciationAudioUrl` (admin also `aliases`), added at the END of each answer.
+- **Search** (`GET /dishes?search=`) and **predictions** (`GET /dishes/suggest`) also match names that SOUND like the
+  text (`Domain/Search/SoundsLike`): contains → a few letters different → same sound key ("kelly wally" and
+  "Kelewele" are both `klwl`). Names and other spellings come from `IDishNameIndex` (cached 60 min, emptied with the
+  `dish-catalog` tag). This is what makes voice search work with the phone's speech recognition.
 
 ## 10. Errors
 

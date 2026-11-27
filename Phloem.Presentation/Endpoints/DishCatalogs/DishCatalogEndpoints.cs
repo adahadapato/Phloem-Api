@@ -112,10 +112,57 @@ public static class DishCatalogEndpoints
             .Produces<int>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ───────────────────────────── 3. Pronunciation (27 Nov 2026) ─────────────────────────────
+        // A dish name is shared by every country, so these need the permission without a country.
+
+        admin.MapPut("/{dishCatalogId:guid}/pronunciation",
+                async (Guid dishCatalogId, PronunciationRequest body, ISender sender, CancellationToken ct) =>
+                    (await sender.Send(new SetDishPronunciationCommand(dishCatalogId, body.PronunciationGuide,
+                                                                      body.Aliases), ct)).ToHttp())
+            .RequirePermission(Permissions.Catalog.Manage)
+            .WithName("SetDishPronunciation")
+            .WithSummary("Set how a dish name sounds (\"WAH-chay\") and its other spellings, used by search")
+            .WithDescription("Replaces both. Other spellings: at most 10, each up to 60 characters; the name itself " +
+                             "and repeats are dropped. They let typed and voice search find the dish from a " +
+                             "misspelling or what a phone heard (\"kelly wally\" → Kelewele).")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin.MapPost("/{dishCatalogId:guid}/pronunciation/audio",
+                async (Guid dishCatalogId, IFormFile file, ISender sender, CancellationToken ct) =>
+                {
+                    await using var content = file.OpenReadStream();
+                    var command = new UploadDishPronunciationAudioCommand(dishCatalogId, content, file.Length);
+                    return (await sender.Send(command, ct)).ToHttp();
+                })
+            .RequirePermission(Permissions.Catalog.Manage)
+            .WithName("UploadDishPronunciationAudio")
+            .WithSummary("Upload the dish name said properly (m4a, mp3 or wav, max 2 MB); returns its link")
+            .WithDescription("Replaces any earlier recording. WebM / Ogg aren't accepted: iPhones can't play them.")
+            .Produces<string>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .DisableAntiforgery();
+
+        admin.MapDelete("/{dishCatalogId:guid}/pronunciation/audio",
+                async (Guid dishCatalogId, ISender sender, CancellationToken ct) =>
+                    (await sender.Send(new RemoveDishPronunciationAudioCommand(dishCatalogId), ct)).ToHttp())
+            .RequirePermission(Permissions.Catalog.Manage)
+            .WithName("RemoveDishPronunciationAudio")
+            .WithSummary("Remove the dish name's recording")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     // ═════════════════════════════ Request bodies ═════════════════════════════
 
     /// <summary>Body of "set a price range" (the name and country come from the URL). Both ends are allowed.</summary>
     public sealed record PriceRangeRequest(decimal MinPrice, decimal MaxPrice);
+
+    /// <summary>Body of "set pronunciation": how a dish name sounds and its other spellings.</summary>
+    /// <param name="PronunciationGuide">"WAH-chay"; blank = none.</param>
+    /// <param name="Aliases">Other spellings / mishearings; null or empty = none.</param>
+    public sealed record PronunciationRequest(string? PronunciationGuide, IReadOnlyList<string>? Aliases);
 }

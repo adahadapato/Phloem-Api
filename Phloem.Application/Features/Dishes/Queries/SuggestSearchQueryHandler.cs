@@ -2,12 +2,13 @@ using MediatR;
 using Phloem.Application.Features.Dishes.Dtos;
 using Phloem.Domain.Interfaces;
 using Phloem.Domain.Models;
+using Phloem.Domain.Search;
 using Phloem.Domain.Shared.Results;
 
 namespace Phloem.Application.Features.Dishes.Queries;
 
 /// <summary>Handles <see cref="SuggestSearchQuery"/>.</summary>
-public sealed class SuggestSearchQueryHandler(IDishRepository dishes, IVendorRepository vendors)
+public sealed class SuggestSearchQueryHandler(IDishRepository dishes, IVendorRepository vendors, IDishNameIndex dishNames)
     : IRequestHandler<SuggestSearchQuery, Result<IReadOnlyList<SearchSuggestionDto>>>
 {
     /// <summary>How many matching names are read before ranking (plenty for one word).</summary>
@@ -26,7 +27,17 @@ public sealed class SuggestSearchQueryHandler(IDishRepository dishes, IVendorRep
         var shops = await vendors.GetPagedAsync(null, query.Country, text,
             new PageRequest { Page = 1, PageSize = SuggestSearchQuery.MaxShops }, ct, visibleToBuyersOnly: true);
 
-        var result = Rank(names, text)
+        // Few or no names contain the text (a misspelling, or what a phone heard): add the names that SOUND like it,
+        // after the ones that contain it
+        var ranked = Rank(names, text).ToList();
+        if (ranked.Count < query.Take)
+        {
+            var soundsLike = SoundsLike.FindNames(text, await dishNames.GetAsync(ct));
+            var extra = await dishes.GetNameMatchesByCatalogAsync(query.Country, soundsLike, query.Take, ct);
+            ranked.AddRange(extra.Where(e => !ranked.Any(r => string.Equals(r.Name, e.Name, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        var result = ranked
             .Take(query.Take)
             .Select(n => new SearchSuggestionDto(n.Name, SearchSuggestionKind.Dish, n.DishCount, null))
             .Concat(shops.Items.Select(v => new SearchSuggestionDto(v.Name, SearchSuggestionKind.Shop, 0, v.Id)))

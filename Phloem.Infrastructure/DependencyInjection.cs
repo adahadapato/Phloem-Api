@@ -13,6 +13,7 @@ using Phloem.Infrastructure.Settings.Contact;
 using Phloem.Infrastructure.Settings.Email;
 using Phloem.Infrastructure.Settings.Identity;
 using Phloem.Infrastructure.Settings.Images;
+using Phloem.Infrastructure.Settings.Search;
 using Phloem.Infrastructure.Settings.Storage;
 using Phloem.Persistence;
 
@@ -32,7 +33,8 @@ namespace Phloem.Infrastructure
             services.AddAi(configuration);        // AI model, prompts, call log (off until there's a key)
             services.AddModeration(configuration); // AI checks of dishes, shop names, dish names, Contact messages
             services.AddStorage(configuration);
-            services.AddImages(configuration);                     
+            services.AddImages(configuration);
+            services.AddSearch();                 // cached dish-name index for "sounds-like" search                     
             services.AddPhloemIdentity(configuration);  
 
             // Background tasks

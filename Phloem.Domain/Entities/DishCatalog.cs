@@ -1,6 +1,7 @@
 ﻿using Phloem.Domain.Enums;
 using Phloem.Domain.Shared.Errors;
 using Phloem.Domain.Shared.Results;
+using Phloem.Domain.ValueObjects;
 
 namespace Phloem.Domain.Entities;
 
@@ -12,10 +13,25 @@ namespace Phloem.Domain.Entities;
 /// Errors: business-rule failures are RETURNED as a Result (see DishCatalogErrors);
 /// a blank name or an invalid range (the validator checks first) still THROWS.
 /// Duplicate names are checked by the Application layer with IDishCatalogRepository.NameExistsAsync.
+///
+/// PRONUNCIATION (27 Nov 2026), set by staff, shared by every shop selling the name:
+/// - <see cref="PronunciationGuide"/>: how it sounds, written out ("WAH-chay"), shown under the name.
+/// - <see cref="Aliases"/>: other spellings / what people say or a phone mishears ("jolof", "jellof rice"), used by
+///   search (Search/SoundsLike) so voice and typed search still find the dish.
+/// - <see cref="PronunciationAudio"/>: a short recording of the name said properly (the 🔊 button).
 /// </summary>
 public class DishCatalog : Entity<Guid>
 {
     public const int NameMaxLength = 60;
+
+    /// <summary>Longest written pronunciation ("WAH-chay").</summary>
+    public const int PronunciationGuideMaxLength = 60;
+
+    /// <summary>Longest other spelling.</summary>
+    public const int AliasMaxLength = 60;
+
+    /// <summary>Most other spellings per name.</summary>
+    public const int MaxAliases = 10;
 
     private readonly List<DishPriceRange> _priceRanges = new();
 
@@ -41,6 +57,64 @@ public class DishCatalog : Entity<Guid>
     public DateTime? ReviewedAtUtc { get; private set; }
 
     public bool CanBeUsed => Status == DishCatalogStatus.Approved;
+
+    /// <summary>How the name sounds, written out ("WAH-chay"); null when not set.</summary>
+    public string? PronunciationGuide { get; private set; }
+
+    /// <summary>Other spellings and common mishearings, for search; never the name itself.</summary>
+    public string[] Aliases { get; private set; } = [];
+
+    /// <summary>The name said properly (public storage); null when not recorded yet.</summary>
+    public AudioFile? PronunciationAudio { get; private set; }
+
+    /// <summary>
+    /// Staff set the written pronunciation and the other spellings (replacing both). Spellings are trimmed, blanks,
+    /// repeats and the name itself are dropped (case doesn't matter).
+    /// </summary>
+    /// <param name="guide">"WAH-chay"; blank = none.</param>
+    /// <param name="aliases">Other spellings; at most <see cref="MaxAliases"/> after clean-up.</param>
+    /// <returns>Success, or <see cref="DishCatalogErrors.TooManyAliases"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A guide or spelling too long (the validator checks first).</exception>
+    public Result SetPronunciation(string? guide, IEnumerable<string>? aliases)
+    {
+        var cleanGuide = string.IsNullOrWhiteSpace(guide) ? null : guide.Trim();
+        if (cleanGuide is not null)
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(cleanGuide.Length, PronunciationGuideMaxLength, nameof(guide));
+
+        var cleanAliases = (aliases ?? [])
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .Select(a => a.Trim())
+            .Where(a => !string.Equals(a, Name, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (cleanAliases.Length > MaxAliases) return DishCatalogErrors.TooManyAliases;
+        foreach (var alias in cleanAliases)
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(alias.Length, AliasMaxLength, nameof(aliases));
+
+        PronunciationGuide = cleanGuide;
+        Aliases = cleanAliases;
+        return Result.Success();
+    }
+
+    /// <summary>Staff record or upload the name said properly.</summary>
+    /// <param name="audio">The stored clip.</param>
+    /// <returns>The clip it replaces (delete its file after saving), or null.</returns>
+    public AudioFile? SetPronunciationAudio(AudioFile audio)
+    {
+        ArgumentNullException.ThrowIfNull(audio);
+        var replaced = PronunciationAudio;
+        PronunciationAudio = audio;
+        return replaced;
+    }
+
+    /// <summary>Staff remove the recording.</summary>
+    /// <returns>The removed clip (delete its file after saving), or null when there was none.</returns>
+    public AudioFile? RemovePronunciationAudio()
+    {
+        var removed = PronunciationAudio;
+        PronunciationAudio = null;
+        return removed;
+    }
 
     // NEW ---------- Price ranges (one per country) ----------
     public virtual IReadOnlyCollection<DishPriceRange> PriceRanges => _priceRanges.AsReadOnly();

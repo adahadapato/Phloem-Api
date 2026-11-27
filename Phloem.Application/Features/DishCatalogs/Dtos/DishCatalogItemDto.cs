@@ -1,5 +1,6 @@
 ﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
+using Phloem.Domain.Interfaces;
 
 namespace Phloem.Application.Features.DishCatalogs.Dtos;
 
@@ -15,9 +16,13 @@ public sealed record DishCatalogItemDto(
     bool HasPriceRange,
     decimal? MinPrice,
     decimal? MaxPrice,
-    Currency? Currency)
+    Currency? Currency,
+    string? PronunciationGuide = null,
+    string? PronunciationAudioUrl = null)
 {
-    public static DishCatalogItemDto From(DishCatalog item, Country country)
+    /// <summary>One name for the seller's picker, with its range in <paramref name="country"/> and how it's said
+    /// (pronunciation added 27 Nov 2026, at the end).</summary>
+    public static DishCatalogItemDto From(DishCatalog item, Country country, IFileStorage storage)
     {
         var range = item.PriceRangeFor(country);
 
@@ -29,6 +34,8 @@ public sealed record DishCatalogItemDto(
             range is not null,
             range?.MinPrice,
             range?.MaxPrice,
-            range?.Currency);
+            range?.Currency,
+            item.PronunciationGuide,
+            item.PronunciationAudio is null ? null : storage.GetPublicUrl(item.PronunciationAudio.Path));
     }
 }

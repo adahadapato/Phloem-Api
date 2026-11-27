@@ -662,6 +662,12 @@ namespace Phloem.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.PrimitiveCollection<string>("Aliases")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
+
                     b.Property<int>("Category")
                         .HasColumnType("int");
 
@@ -681,6 +687,10 @@ namespace Phloem.Persistence.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("PronunciationGuide")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
@@ -2789,6 +2799,42 @@ namespace Phloem.Persistence.Migrations
                     b.Navigation("DishCatalog");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.DishCatalog", b =>
+                {
+                    b.OwnsOne("Phloem.Domain.ValueObjects.AudioFile", "PronunciationAudio", b1 =>
+                        {
+                            b1.Property<Guid>("DishCatalogId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)");
+
+                            b1.Property<long>("FileSizeBytes")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("Hash")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("nvarchar(64)");
+
+                            b1.Property<string>("Path")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.HasKey("DishCatalogId");
+
+                            b1.ToTable("DishCatalogs");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DishCatalogId");
+                        });
+
+                    b.Navigation("PronunciationAudio");
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.DishPhoto", b =>

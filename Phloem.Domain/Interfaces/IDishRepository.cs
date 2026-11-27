@@ -59,6 +59,17 @@ public interface IDishRepository : IRepository<Dish>
         DishSort sort, PageRequest page, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="SearchAsync(Country?, DishCategory?, string?, Guid?, DishSort, PageRequest, CancellationToken)"/>,
+    /// and ALSO the dishes of these dish names (the names "sounds-like" search found for <paramref name="search"/>:
+    /// "kelly wally" → Kelewele).
+    /// </summary>
+    /// <param name="soundsLikeNames">DishCatalog Ids from <c>Search.SoundsLike.FindNames</c>; empty = plain search.</param>
+    Task<PagedResult<Dish>> SearchAsync(
+        Country? country, DishCategory? category, string? search, Guid? vendorId,
+        DishSort sort, PageRequest page, IReadOnlyCollection<Guid> soundsLikeNames,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Suggestions: the dishes a buyer can order right now in one country (same rules as <see cref="SearchAsync"/>),
     /// with photos, shop and dish-list name (for its cuisine group), best rated first.
     /// </summary>
@@ -67,6 +78,17 @@ public interface IDishRepository : IRepository<Dish>
     /// <param name="cancellationToken">Cancels the database call.</param>
     Task<IReadOnlyList<Dish>> GetOrderableInCountryAsync(
         Country country, int max, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// "Sounds-like" search predictions: the names of dishes a buyer can order right now that belong to these dish
+    /// names (found by <c>Search.SoundsLike</c>), each once, with how many dishes carry it, most dishes first.
+    /// </summary>
+    /// <param name="country">Only this country; null = every country.</param>
+    /// <param name="dishCatalogIds">The dish names found.</param>
+    /// <param name="take">How many names at most.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    Task<IReadOnlyList<DishNameMatch>> GetNameMatchesByCatalogAsync(
+        Country? country, IReadOnlyCollection<Guid> dishCatalogIds, int take, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Search predictions: the names of dishes a buyer can order right now (same rules as <see cref="SearchAsync"/>)
