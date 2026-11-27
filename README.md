@@ -575,8 +575,10 @@ Plus `GET /health` (outside `/api`, not in Swagger) and signed `/private-files/�
 
 - Each dish name can have a written **pronunciation guide** ("WAH-chay"), up to 10 **other spellings** ("jolof",
   "whatchy") and a short **recording** (public storage, `dish-pronunciations/`). Staff set them through the admin
-  dish-name endpoints; the seller picker (`GET /dish-catalog`), the admin list and the dish page (`GET /dishes/{id}`)
-  return `pronunciationGuide` + `pronunciationAudioUrl` (admin also `aliases`), added at the END of each answer.
+  dish-name endpoints; the seller picker (`GET /dish-catalog`), the admin list, the dish page (`GET /dishes/{id}`)
+  and every **dish card** (listing, suggestions, popular, recently ordered) return `pronunciationGuide` +
+  `pronunciationAudioUrl` (admin also `aliases`), added at the END of each answer. Cards take them from the cached
+  `IDishNameIndex`, so lists don't load the dish-name table.
 - **Search** (`GET /dishes?search=`) and **predictions** (`GET /dishes/suggest`) also match names that SOUND like the
   text (`Domain/Search/SoundsLike`): contains → a few letters different → same sound key ("kelly wally" and
   "Kelewele" are both `klwl`). Names and other spellings come from `IDishNameIndex` (cached 60 min, emptied with the

@@ -7,8 +7,8 @@ using Phloem.Domain.Models;
 namespace Phloem.Infrastructure.Settings.Search;
 
 /// <summary>
-/// Every approved dish name with its other spellings, cached for "sounds-like" search
-/// (<see cref="Phloem.Domain.Search.SoundsLike"/>).
+/// Every approved dish name with its other spellings and pronunciation, cached for "sounds-like" search
+/// (<see cref="Phloem.Domain.Search.SoundsLike"/>) and the 🔊 on dish cards.
 /// </summary>
 /// <remarks>
 /// <para>Cached for 60 minutes under the tag <see cref="CacheTags.DishCatalog"/>, so it's emptied the moment the list
@@ -35,7 +35,9 @@ internal sealed class DishNameIndex(HybridCache cache, IDishCatalogRepository ca
             var entries = await cache.GetOrCreateAsync(CacheKey, async ct =>
             {
                 var approved = await catalog.GetApprovedAsync(ct);
-                return approved.Select(c => new DishNameEntry(c.Id, c.Name, c.Aliases.ToList())).ToList();
+                return approved.Select(c => new DishNameEntry(c.Id, c.Name, c.Aliases.ToList(),
+                                                              c.PronunciationGuide, c.PronunciationAudio?.Path))
+                               .ToList();
             }, CacheFor, Tags, cancellationToken);
             return entries;
         }

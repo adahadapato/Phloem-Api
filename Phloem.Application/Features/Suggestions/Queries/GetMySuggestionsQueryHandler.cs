@@ -13,6 +13,7 @@ public sealed class GetMySuggestionsQueryHandler(
     ICurrentUser currentUser,
     IOrderRepository orders,
     IDishRepository dishes,
+    IDishNameIndex names,
     IFileStorage storage,
     TimeProvider clock)
     : IRequestHandler<GetMySuggestionsQuery, Result<SuggestionsDto>>
@@ -45,18 +46,20 @@ public sealed class GetMySuggestionsQueryHandler(
             : await orders.GetAlsoOrderedAsync(purchased.Take(PairSourceDishes).Select(p => p.DishId).ToList(),
                                                query.Country, now.AddDays(-180), 200, ct);
 
+        var say = await names.GetLookupAsync(ct);   // 🔊 on the cards
+
         // Order again: what they bought, newest first, if it's on sale here now
         var onSale = candidates.ToDictionary(d => d.Id);
         IReadOnlyList<DishCardDto> orderAgain = purchased
             .Where(p => onSale.ContainsKey(p.DishId))
             .Take(query.Take)
-            .Select(p => DishCardDto.From(onSale[p.DishId], storage))
+            .Select(p => DishCardDto.From(onSale[p.DishId], storage, say))
             .ToList();
 
         // For you: new dishes, scored
         IReadOnlyList<SuggestedDishDto> forYou = SuggestionRanker
             .Rank(candidates, purchased, pairs, popular, query.Country.DisplayName(), query.Take)
-            .Select(r => new SuggestedDishDto(DishCardDto.From(r.Dish, storage), r.Reason))
+            .Select(r => new SuggestedDishDto(DishCardDto.From(r.Dish, storage, say), r.Reason))
             .ToList();
 
         return Result.Success(new SuggestionsDto(orderAgain, forYou, IsPersonal: purchased.Count > 0));

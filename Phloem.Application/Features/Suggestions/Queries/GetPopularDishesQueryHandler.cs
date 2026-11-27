@@ -11,6 +11,7 @@ namespace Phloem.Application.Features.Suggestions.Queries;
 public sealed class GetPopularDishesQueryHandler(
     IOrderRepository orders,
     IDishRepository dishes,
+    IDishNameIndex names,
     IFileStorage storage,
     TimeProvider clock)
     : IRequestHandler<GetPopularDishesQuery, Result<IReadOnlyList<SuggestedDishDto>>>
@@ -22,10 +23,11 @@ public sealed class GetPopularDishesQueryHandler(
         var candidates = await dishes.GetOrderableInCountryAsync(
             query.Country, GetMySuggestionsQueryHandler.MaxCandidates, ct);
         var popular = await orders.GetMostOrderedDishIdsAsync(query.Country, now.AddDays(-90), 40, ct);
+        var say = await names.GetLookupAsync(ct);   // 🔊 on the cards
 
         IReadOnlyList<SuggestedDishDto> result = SuggestionRanker
             .Rank(candidates, [], [], popular, query.Country.DisplayName(), query.Take)
-            .Select(r => new SuggestedDishDto(DishCardDto.From(r.Dish, storage), r.Reason))
+            .Select(r => new SuggestedDishDto(DishCardDto.From(r.Dish, storage, say), r.Reason))
             .ToList();
 
         return Result.Success(result);

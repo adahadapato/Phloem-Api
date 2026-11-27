@@ -10,6 +10,7 @@ public sealed class GetRecentlyOrderedDishesQueryHandler(
     ICurrentUser currentUser,
     IOrderRepository orders,
     IDishRepository dishes,
+    IDishNameIndex names,
     IFileStorage storage)
     : IRequestHandler<GetRecentlyOrderedDishesQuery, Result<IReadOnlyList<DishCardDto>>>
 {
@@ -28,12 +29,13 @@ public sealed class GetRecentlyOrderedDishesQueryHandler(
         if (ids.Count == 0) return Result.Success<IReadOnlyList<DishCardDto>>([]);
 
         var found = (await dishes.GetByIdsAsync(ids, ct)).ToDictionary(d => d.Id);
+        var say = await names.GetLookupAsync(ct);   // 🔊 on the cards
 
         IReadOnlyList<DishCardDto> cards = ids
             .Select(id => found.GetValueOrDefault(id))
             .Where(d => d is { CanBeOrdered: true })
             .Take(query.Take)
-            .Select(d => DishCardDto.From(d!, storage))
+            .Select(d => DishCardDto.From(d!, storage, say))
             .ToList();
 
         return Result.Success(cards);

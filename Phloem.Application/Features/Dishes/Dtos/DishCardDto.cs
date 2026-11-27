@@ -1,6 +1,7 @@
 ﻿using Phloem.Domain.Entities;
 using Phloem.Domain.Enums;
 using Phloem.Domain.Interfaces;
+using Phloem.Domain.Models;
 
 namespace Phloem.Application.Features.Dishes.Dtos;
 
@@ -21,10 +22,16 @@ public sealed record DishCardDto(
     string? ImageUrl,
     Guid VendorId,
     string VendorName,
-    bool IsVerifiedShop)
+    bool IsVerifiedShop,
+    string? PronunciationGuide = null,
+    string? PronunciationAudioUrl = null)
 {
-    public static DishCardDto From(Dish d, IFileStorage storage)
+    /// <summary>Builds a card. With <paramref name="names"/> (the cached dish-name index) it also says how the dish
+    /// name is said: the written guide and the 🔊 recording (added 27 Nov 2026, at the end).</summary>
+    public static DishCardDto From(Dish d, IFileStorage storage,
+                                   IReadOnlyDictionary<Guid, DishNameEntry>? names = null)
     {
+        var say = names?.GetValueOrDefault(d.DishCatalogId);
         var file = d.PrimaryPhoto?.File;
         var imagePath = file?.ThumbnailPath ?? file?.Path;   // cards use the 400×300 thumbnail
 
@@ -41,6 +48,8 @@ public sealed record DishCardDto(
             imagePath is null ? null : storage.GetPublicUrl(imagePath),
             d.VendorId,
             d.Vendor.Name,
-            d.Vendor.IsVerified);
+            d.Vendor.IsVerified,
+            say?.PronunciationGuide,
+            say?.PronunciationAudioPath is { } audio ? storage.GetPublicUrl(audio) : null);
     }
 }

@@ -15,14 +15,14 @@ public sealed class SearchDishesQueryHandler(IDishRepository dishes, IDishNameIn
 
         // "Sounds-like": also the dishes of names that sound like the search ("kelly wally" → Kelewele)
         var search = query.Search?.Trim();
-        IReadOnlyCollection<Guid> soundsLike = string.IsNullOrEmpty(search)
-            ? []
-            : SoundsLike.FindNames(search, await names.GetAsync(ct));
+        var index = await names.GetAsync(ct);
+        IReadOnlyCollection<Guid> soundsLike = string.IsNullOrEmpty(search) ? [] : SoundsLike.FindNames(search, index);
 
         var paged = await dishes.SearchAsync(
             query.Country, query.Category, search, query.VendorId, query.Sort, page, soundsLike, ct);
 
-        var items = paged.Items.Select(d => DishCardDto.From(d, storage)).ToList();
+        var byId = index.ToDictionary(e => e.Id);   // how each name is said (🔊 on the cards)
+        var items = paged.Items.Select(d => DishCardDto.From(d, storage, byId)).ToList();
         return new PagedResult<DishCardDto>(items, paged.TotalCount, paged.Page, paged.PageSize);
     }
 }
