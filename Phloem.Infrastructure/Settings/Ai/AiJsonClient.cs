@@ -49,6 +49,11 @@ internal sealed class AiJsonClient(
         var o = options.Value;
         var definition = AiPrompts.Find(request.PromptKey)
             ?? throw new ArgumentException($"Unknown AI prompt '{request.PromptKey}'.", nameof(request));
+        var images = request.Images ?? [];
+        if (images.Count > AiImage.MaxPerCall)
+            throw new ArgumentException($"At most {AiImage.MaxPerCall} photos per AI call.", nameof(request));
+        if (images.FirstOrDefault(i => !AiImage.AllowedMediaTypes.Contains(i.MediaType)) is { } badImage)
+            throw new ArgumentException($"The AI can't read '{badImage.MediaType}' photos.", nameof(request));
 
         // 1. On, and under this month's cap?
         if (model.Client is null) return AiErrors.Disabled;
@@ -66,11 +71,17 @@ internal sealed class AiJsonClient(
                 [FakeChatClient.PromptKeyProperty] = definition.Key
             }
         };
+        // Photos go in the same user message, after the JSON (text-only jobs are sent exactly as before)
+        List<AIContent> userContent = [new TextContent(request.Input)];
+        userContent.AddRange(images.Select(i => new DataContent(i.Content, i.MediaType)));
         List<ChatMessage> messages =
         [
             new(ChatRole.System, prompt.Text + AnswerRule),
-            new(ChatRole.User, request.Input)
+            new(ChatRole.User, userContent)
         ];
+        var loggedInput = images.Count == 0
+            ? request.Input
+            : $"{request.Input}\n[+ {images.Count} photo(s): {string.Join("; ", images.Select(i => i.Describe()))}]";
 
         int firstTryInput = 0, firstTryOutput = 0;   // a cut-off first try still costs money
         var watch = Stopwatch.StartNew();
@@ -137,7 +148,7 @@ internal sealed class AiJsonClient(
 
         // 4. Log (always), then answer
         var log = AiCallLog.Record(definition.Key, prompt.Version, request.Subject, o.Provider,
-                                   response?.ModelId ?? modelName, request.Input, reply, outcome, failure,
+                                   response?.ModelId ?? modelName, loggedInput, reply, outcome, failure,
                                    inputTokens, outputTokens, cost, watch.Elapsed);
         await SaveLogAsync(log);
 

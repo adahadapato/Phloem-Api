@@ -169,6 +169,9 @@ public static class DependencyInjection
         // 5h. Order chat
         services.AddScoped<IOrderChatRepository, OrderChatRepository>();
 
+        // 5i. Courier registration
+        services.AddScoped<ICourierVehicleRepository, CourierVehicleRepository>();
+
         return services;
     }
 

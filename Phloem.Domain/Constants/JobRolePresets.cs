@@ -24,7 +24,8 @@ public static class JobRolePresets
                 Constants.Permissions.Catalog.Manage,
                 Constants.Permissions.Pricing.Manage,
                 Constants.Permissions.Orders.View,
-                Constants.Permissions.Parcels.Manage
+                Constants.Permissions.Parcels.Manage,
+                Constants.Permissions.Couriers.Manage
             ],
 
             // "Support"

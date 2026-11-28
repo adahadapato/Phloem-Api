@@ -13,6 +13,7 @@ using Phloem.Application.Common.Approvals;
 using Phloem.Application.Features.Approvals.Common;
 using Phloem.Application.Features.Vendors.Common;
 using Phloem.Application.Features.Locations.Common;
+using Phloem.Application.Features.Couriers.Common;
 
 namespace Phloem.Application
 {
@@ -56,6 +57,10 @@ namespace Phloem.Application
             services.AddScoped<ChatFormatting>();
             services.AddScoped<DeliveryEmails>();
             services.AddScoped<RecipientLocationResolver>();
+
+            // 2c-2. Courier registration: vehicle photos (private) and the AI vehicle check
+            services.AddScoped<VehiclePhotos>();
+            services.AddScoped<VehicleChecker>();
 
             // 2d. Two-person approval: what's being applied, the approval emails, blocking a shop
             services.AddScoped<ApprovalContext>();

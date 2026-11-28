@@ -407,6 +407,106 @@ namespace Phloem.Persistence.Migrations
                     b.ToTable("ContactMessages", (string)null);
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.CourierVehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AiCallId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AiFinding")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AiPlateText")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("AiReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("AiVehicleType")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Colour")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool?>("LooksLikeRealPhoto")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Make")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Mobility")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PhotoAlsoUsedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool?>("PlateMatches")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("RegistrationAlsoUsedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("StaffNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool?>("TypeMatches")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistrationNumber", "Status");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.HasIndex("Status", "Country", "SubmittedAtUtc");
+
+                    b.ToTable("CourierVehicles", (string)null);
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.DeliveryAddress", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2762,6 +2862,131 @@ namespace Phloem.Persistence.Migrations
                         .HasForeignKey("ChatId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Phloem.Domain.Entities.CourierVehicle", b =>
+                {
+                    b.OwnsOne("Phloem.Domain.ValueObjects.ImageFile", "FrontPhoto", b1 =>
+                        {
+                            b1.Property<Guid>("CourierVehicleId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<long>("FileSizeBytes")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("Hash")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("nvarchar(64)");
+
+                            b1.Property<string>("Path")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.Property<string>("ThumbnailPath")
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.HasKey("CourierVehicleId");
+
+                            b1.HasIndex("Hash");
+
+                            b1.ToTable("CourierVehicles");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CourierVehicleId");
+
+                            b1.OwnsOne("Phloem.Domain.ValueObjects.ImageDimensions", "Dimensions", b2 =>
+                                {
+                                    b2.Property<Guid>("ImageFileCourierVehicleId")
+                                        .HasColumnType("uniqueidentifier");
+
+                                    b2.Property<int>("Height")
+                                        .HasColumnType("int");
+
+                                    b2.Property<int>("Width")
+                                        .HasColumnType("int");
+
+                                    b2.HasKey("ImageFileCourierVehicleId");
+
+                                    b2.ToTable("CourierVehicles");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ImageFileCourierVehicleId");
+                                });
+
+                            b1.Navigation("Dimensions")
+                                .IsRequired();
+                        });
+
+                    b.OwnsOne("Phloem.Domain.ValueObjects.ImageFile", "SidePhoto", b1 =>
+                        {
+                            b1.Property<Guid>("CourierVehicleId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<long>("FileSizeBytes")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("Hash")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("nvarchar(64)");
+
+                            b1.Property<string>("Path")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.Property<string>("ThumbnailPath")
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.HasKey("CourierVehicleId");
+
+                            b1.HasIndex("Hash");
+
+                            b1.ToTable("CourierVehicles");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CourierVehicleId");
+
+                            b1.OwnsOne("Phloem.Domain.ValueObjects.ImageDimensions", "Dimensions", b2 =>
+                                {
+                                    b2.Property<Guid>("ImageFileCourierVehicleId")
+                                        .HasColumnType("uniqueidentifier");
+
+                                    b2.Property<int>("Height")
+                                        .HasColumnType("int");
+
+                                    b2.Property<int>("Width")
+                                        .HasColumnType("int");
+
+                                    b2.HasKey("ImageFileCourierVehicleId");
+
+                                    b2.ToTable("CourierVehicles");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ImageFileCourierVehicleId");
+                                });
+
+                            b1.Navigation("Dimensions")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("FrontPhoto");
+
+                    b.Navigation("SidePhoto");
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.DeliveryAddress", b =>

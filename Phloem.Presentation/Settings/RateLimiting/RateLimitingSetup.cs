@@ -31,6 +31,15 @@ public static class RateLimitingSetup
     /// <summary>The town suggestion window.</summary>
     public static readonly TimeSpan TownSuggestionWindow = TimeSpan.FromMinutes(10);
 
+    /// <summary>Policy name for <c>POST /api/couriers/me/vehicle</c> (calls the AI with two photos).</summary>
+    public const string CourierVehiclePolicy = "courier-vehicle";
+
+    /// <summary>Vehicle details a person may send per window (a few retakes are normal).</summary>
+    public const int CourierVehiclePermitLimit = 6;
+
+    /// <summary>The vehicle details window.</summary>
+    public static readonly TimeSpan CourierVehicleWindow = TimeSpan.FromHours(1);
+
     /// <summary>Registers the policies.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same service collection, for chaining.</returns>
@@ -60,6 +69,20 @@ public static class RateLimitingSetup
                         QueueLimit = 0
                     }));
 
+            // Per signed-in person (the endpoint requires sign-in), so couriers sharing a network aren't blocked together
+            options.AddPolicy(CourierVehiclePolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                        ?? context.User.FindFirst("sub")?.Value
+                        ?? context.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = CourierVehiclePermitLimit,
+                        Window = CourierVehicleWindow,
+                        QueueLimit = 0
+                    }));
+
             options.OnRejected = async (context, ct) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -71,7 +94,9 @@ public static class RateLimitingSetup
                     code = "RateLimit.TooManyRequests",
                     detail = context.HttpContext.Request.Path.StartsWithSegments("/api/locations")
                         ? "You've looked up several towns in a short time. Please choose the LGA from the list, or try again in a few minutes."
-                        : "You've sent several messages in a short time. Please wait a few minutes and try again."
+                        : context.HttpContext.Request.Path.StartsWithSegments("/api/couriers")
+                            ? "You've sent your vehicle details several times in the last hour. Please wait a while and try again."
+                            : "You've sent several messages in a short time. Please wait a few minutes and try again."
                 }, ct);
             };
         });

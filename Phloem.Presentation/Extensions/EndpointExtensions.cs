@@ -22,6 +22,7 @@ using Phloem.Presentation.Endpoints.Seo;
 using Phloem.Presentation.Endpoints.Moderation;
 using Phloem.Presentation.Endpoints.Chat;
 using Phloem.Presentation.Endpoints.Reviews;
+using Phloem.Presentation.Endpoints.Couriers;
 using Phloem.Presentation.Settings.Realtime;
 
 namespace Phloem.Presentation.Extensions;
@@ -64,6 +65,7 @@ public static class EndpointExtensions
         api.MapParcelItemRuleEndpoints();    // /api/parcel-rules     + /api/admin/parcel-rules
         api.MapContactEndpoints();           // /api/contact          + /api/admin/contact-messages
         api.MapDeliveryEndpoints();          // /api/deliveries       + /api/staff/couriers
+        api.MapCourierEndpoints();           // /api/couriers/me      + /api/admin/couriers (registration: vehicle)
 
         // 1b. Live updates: /hubs/chat (not in Swagger)
         app.MapPhloemHubs();

@@ -88,6 +88,14 @@ public static class Permissions
         public const string Settings = "parcels.settings";
     }
 
+    /// <summary>Couriers.</summary>
+    public static class Couriers
+    {
+        /// <summary>Check couriers' registration details (vehicle photos and number plates, later ID documents)
+        /// and approve or reject them.</summary>
+        public const string Manage = "couriers.manage";
+    }
+
     /// <summary>Messages from and to people.</summary>
     public static class Messages
     {
@@ -138,6 +146,7 @@ public static class Permissions
         Finance.Commission, Finance.ViewPayments, Finance.IssueRefunds, Finance.ApproveWithdrawals,
         Orders.View,
         Parcels.Manage, Parcels.Settings,
+        Couriers.Manage,
         Messages.Contact, Messages.ReadEmails, Messages.ReplyEmails, Messages.ReadChats, Messages.Cases,
         Content.PublishLegal, Content.Seo, Content.AiPrompts,
         Platform.Settings, Platform.ViewAudit

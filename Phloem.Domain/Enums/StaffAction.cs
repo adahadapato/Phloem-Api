@@ -92,5 +92,14 @@ public enum StaffAction
     ReviewHidden = 28,
 
     /// <summary>Put a hidden review back up.</summary>
-    ReviewShown = 29
+    ReviewShown = 29,
+
+    /// <summary>Opened a courier's vehicle details (photos and number plate).</summary>
+    CourierVehicleViewed = 30,
+
+    /// <summary>Approved a courier's vehicle.</summary>
+    CourierVehicleApproved = 31,
+
+    /// <summary>Rejected a courier's vehicle (the courier sees the reason).</summary>
+    CourierVehicleRejected = 32
 }
