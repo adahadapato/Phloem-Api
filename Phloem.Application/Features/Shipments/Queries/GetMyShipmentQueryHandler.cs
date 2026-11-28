@@ -12,7 +12,8 @@ public sealed class GetMyShipmentQueryHandler(
     ICurrentUser currentUser,
     IShipmentRepository shipments,
     IShipmentRouteRepository routes,
-    DeliveryPhotos photos)
+    DeliveryPhotos photos,
+    DoorSafety doorSafety)
     : IRequestHandler<GetMyShipmentQuery, Result<ShipmentDetailsDto>>
 {
     /// <summary>The details, if the caller is the sender.</summary>
@@ -30,6 +31,12 @@ public sealed class GetMyShipmentQueryHandler(
 
         var route = await routes.GetByIdAsync(shipment.ShipmentRouteId, ct);
         var proof = await photos.ToDtoAsync(shipment.DeliveryProof, shipment.CourierName, ct);
-        return ShipmentDetailsDto.From(shipment, route, proof);
+        var details = ShipmentDetailsDto.From(shipment, route, proof);
+
+        // Door safety: the sender shares the door word and PIN with the recipient while it's on its way
+        return shipment.Status == Phloem.Domain.Enums.ShipmentStatus.OutForDelivery
+            ? details with { DoorCheck = await doorSafety.BuildAsync(shipment.CourierId, shipment.DoorCode,
+                                                                     shipment.ToCountry, ct) }
+            : details;
     }
 }

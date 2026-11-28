@@ -51,7 +51,7 @@ public sealed class GetAdminOrderQueryHandler(
             l.Quantity, l.UnitPrice, PriceWhenAdded: null, PriceChanged: false, IsOutOfStock: false,
             l.LineTotal)).ToList();
 
-        var proof = await photos.ToDtoAsync(order.DeliveryProof, order.CourierName, ct);
+        var proof = await photos.ToDtoAsync(order.DeliveryProof, order.CourierName, ct, forStaff: true);
         var steps = await timeline.BuildAsync(order, forStaff: true, ct);
 
         return new AdminOrderDetailsDto(

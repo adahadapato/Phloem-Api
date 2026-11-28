@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Phloem.Application.Features.Couriers.Commands;
 using Phloem.Application.Features.Couriers.Dtos;
 using Phloem.Application.Features.Couriers.Queries;
+using Phloem.Application.Features.Deliveries;
 using Phloem.Domain.Constants;
 using Phloem.Domain.Enums;
 using Phloem.Domain.Shared.Results;
@@ -40,6 +41,7 @@ public static class CourierEndpoints
         MapCourier(api);
         MapStaff(api);
         MapStaffRegistrations(api);
+        MapConcerns(api);
         return api;
     }
 
@@ -208,6 +210,46 @@ public static class CourierEndpoints
                                                                         body.RedoVehicle), ct)).ToHttp())
             .WithName("RejectCourierRegistration")
             .WithSummary("Reject with a reason the person sees, marking the documents (and vehicle) to give again")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    // ═════════════════════════════ D. Door safety: "This isn't my courier" ═════════════════════════════
+
+    private static void MapConcerns(IEndpointRouteBuilder api)
+    {
+        api.MapPost("/couriers/concerns", async (RaiseCourierConcernCommand command, ISender sender, CancellationToken ct) =>
+                (await sender.Send(command, ct)).ToHttp())
+            .RequireAuthorization()
+            .WithTags("Couriers")
+            .WithName("RaiseCourierConcern")
+            .WithSummary("\"This isn't my courier\": alerts Phloem staff at once (own delivery, while on its way)")
+            .Produces<CourierConcernRaisedDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        var concerns = api.MapGroup("/admin/couriers/concerns")
+                          .WithTags("Admin: Couriers")
+                          .RequirePermission(Permissions.Couriers.Manage, CountryRule.RecordCountry);
+
+        concerns.MapGet("/", async ([AsParameters] GetCourierConcernsQuery query, ISender sender, CancellationToken ct) =>
+                (await sender.Send(query, ct)).ToHttp())
+            .WithName("GetCourierConcerns")
+            .WithSummary("Alerts: open ones oldest first (closed=true for dealt-with ones)")
+            .Produces<PagedResult<CourierConcernDto>>();
+
+        concerns.MapGet("/count", async (ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetCourierConcernCountQuery(), ct)).ToHttp())
+            .WithName("GetCourierConcernCount")
+            .WithSummary("How many alerts are open")
+            .Produces<int>();
+
+        concerns.MapPost("/{id:guid}/close", async (Guid id, DecisionRequest? body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new CloseCourierConcernCommand(id, body?.Note), ct)).ToHttp())
+            .WithName("CloseCourierConcern")
+            .WithSummary("Dealt with (what you found / did)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)

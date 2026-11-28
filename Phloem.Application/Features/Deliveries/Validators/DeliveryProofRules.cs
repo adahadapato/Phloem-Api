@@ -38,4 +38,23 @@ internal static class DeliveryProofRules
 
         validator.RuleFor(note).MaximumLength(ProofOfDelivery.NoteMaxLength);
     }
+
+    /// <summary>Door safety extras: a short PIN, and a location given in full and in range (or not at all).</summary>
+    /// <typeparam name="T">The command.</typeparam>
+    public static void ApplyDoorSafety<T>(AbstractValidator<T> validator,
+                                          Expression<Func<T, string?>> pin,
+                                          Expression<Func<T, double?>> latitude,
+                                          Expression<Func<T, double?>> longitude,
+                                          Expression<Func<T, double?>> accuracy)
+    {
+        validator.RuleFor(pin).MaximumLength(10).WithMessage("The handover PIN has 4 digits.");
+        validator.RuleFor(latitude).InclusiveBetween(-90, 90);
+        validator.RuleFor(longitude).InclusiveBetween(-180, 180);
+        validator.RuleFor(accuracy).GreaterThanOrEqualTo(0);
+
+        var lat = latitude.Compile();
+        var lon = longitude.Compile();
+        validator.RuleFor(latitude).NotNull().When(x => lon(x) is not null).WithMessage("Send both parts of the location.");
+        validator.RuleFor(longitude).NotNull().When(x => lat(x) is not null).WithMessage("Send both parts of the location.");
+    }
 }

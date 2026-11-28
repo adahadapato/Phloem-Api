@@ -34,11 +34,20 @@ public sealed class MarkShipmentDeliveredCommandHandler(
         if (shipment.Status != ShipmentStatus.OutForDelivery)
             return ShipmentErrors.InvalidStatusChange(shipment.Status, ShipmentStatus.Delivered);
 
+        // Door safety: the handover PIN (in person) — a wrong one is counted, so save it before answering
+        var pin = shipment.CheckHandoverPin(command.HandoverPin, command.Handover);
+        if (pin.IsFailure)
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            return pin.Error;
+        }
+
         var saved = await photos.SaveAsync(command.Photo, "parcels", shipment.TrackingNumber, ct);
         if (saved.IsFailure) return saved.Error;
 
         var proof = ProofOfDelivery.Create(saved.Value, command.Handover, command.ReceivedBy, command.Note, userId,
-                                           time.GetUtcNow().UtcDateTime);
+                                           time.GetUtcNow().UtcDateTime, pin.Value, command.Latitude,
+                                           command.Longitude, command.AccuracyMeters);
         var delivered = proof.IsFailure ? Result.Failure(proof.Error) : shipment.MarkDelivered(proof.Value);
         if (delivered.IsFailure)
         {

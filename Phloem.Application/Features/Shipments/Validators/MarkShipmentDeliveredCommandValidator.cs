@@ -13,5 +13,7 @@ public sealed class MarkShipmentDeliveredCommandValidator : AbstractValidator<Ma
         TrackingNumberRules.Apply(RuleFor(x => x.TrackingNumber));
         DeliveryProofRules.Apply(this, x => x.Photo, x => x.PhotoSizeBytes, x => x.Handover, x => x.ReceivedBy,
                                  x => x.Note);
+        DeliveryProofRules.ApplyDoorSafety(this, x => x.HandoverPin, x => x.Latitude, x => x.Longitude,
+                                           x => x.AccuracyMeters);
     }
 }

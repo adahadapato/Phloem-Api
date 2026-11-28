@@ -80,3 +80,28 @@ public sealed class GetCourierRegistrationsQueryValidator : AbstractValidator<Ge
     /// <summary>The status must be real when given.</summary>
     public GetCourierRegistrationsQueryValidator() => RuleFor(x => x.Status).IsInEnum();
 }
+
+/// <summary>Input checks for <see cref="Phloem.Application.Features.Deliveries.RaiseCourierConcernCommand"/>.</summary>
+public sealed class RaiseCourierConcernCommandValidator
+    : AbstractValidator<Phloem.Application.Features.Deliveries.RaiseCourierConcernCommand>
+{
+    /// <summary>A real kind, a reference, a short note.</summary>
+    public RaiseCourierConcernCommandValidator()
+    {
+        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Reference).NotEmpty().MaximumLength(CourierConcern.ReferenceMaxLength);
+        RuleFor(x => x.Note).MaximumLength(CourierConcern.NoteMaxLength);
+    }
+}
+
+/// <summary>Input checks for <see cref="Phloem.Application.Features.Deliveries.CloseCourierConcernCommand"/>.</summary>
+public sealed class CloseCourierConcernCommandValidator
+    : AbstractValidator<Phloem.Application.Features.Deliveries.CloseCourierConcernCommand>
+{
+    /// <summary>A short note.</summary>
+    public CloseCourierConcernCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Note).MaximumLength(CourierConcern.NoteMaxLength);
+    }
+}

@@ -42,12 +42,21 @@ public sealed class MarkOrderDeliveredCommandHandler(
         if (order.Status != OrderStatus.OutForDelivery)
             return OrderErrors.InvalidStatusChange(order.Status, OrderStatus.Delivered);
 
+        // Door safety: the handover PIN (in person) — a wrong one is counted, so save it before answering
+        var pin = order.CheckHandoverPin(command.HandoverPin, command.Handover);
+        if (pin.IsFailure)
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            return pin.Error;
+        }
+
         // 2. The photo (checked before anything changes)
         var saved = await photos.SaveAsync(command.Photo, "orders", order.OrderNumber, ct);
         if (saved.IsFailure) return saved.Error;
 
         var proof = ProofOfDelivery.Create(saved.Value, command.Handover, command.ReceivedBy, command.Note, userId,
-                                           time.GetUtcNow().UtcDateTime);
+                                           time.GetUtcNow().UtcDateTime, pin.Value, command.Latitude,
+                                           command.Longitude, command.AccuracyMeters);
         if (proof.IsFailure)
         {
             await photos.DeleteAsync(saved.Value, ct);

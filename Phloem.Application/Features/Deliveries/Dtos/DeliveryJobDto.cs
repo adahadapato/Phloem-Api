@@ -18,6 +18,8 @@ namespace Phloem.Application.Features.Deliveries.Dtos;
 /// <param name="AssignedAt">When it was given to this courier (UTC).</param>
 /// <param name="DeliveredAt">When it was delivered (UTC); null while still to deliver.</param>
 /// <param name="HandoverSummary">Delivered ones: e.g. "Left at the front door".</param>
+/// <param name="DoorWord">Door safety: the word the customer will ask for at the door (e.g. "MANGO 47"); null on older deliveries.</param>
+/// <param name="HasHandoverPin">True when the customer has a handover PIN to give (needed for "handed to them").</param>
 public sealed record DeliveryJobDto(
     DeliveryKind Kind,
     string Reference,
@@ -31,4 +33,6 @@ public sealed record DeliveryJobDto(
     DeliveryWindow? DeliveryWindow,
     DateTime? AssignedAt,
     DateTime? DeliveredAt,
-    string? HandoverSummary);
+    string? HandoverSummary,
+    string? DoorWord = null,
+    bool HasHandoverPin = false);

@@ -29,6 +29,21 @@ public static class ProofOfDeliveryMapping
         proof.Property(p => p.Note).HasMaxLength(ProofOfDelivery.NoteMaxLength);
         proof.Property(p => p.CourierId).IsRequired();
         proof.Property(p => p.CapturedAtUtc).IsRequired();
+        proof.Property(p => p.PinConfirmed).HasDefaultValue(false);   // false for deliveries before door safety
+        proof.Property(p => p.Latitude);
+        proof.Property(p => p.Longitude);
+        proof.Property(p => p.AccuracyMeters);
+    }
+
+    /// <summary>Maps the door word and handover PIN (null on deliveries sent out before door safety).</summary>
+    /// <typeparam name="TOwner">The order or shipment.</typeparam>
+    /// <param name="code">EF Core's builder for the owned code.</param>
+    public static void MapDoorCode<TOwner>(this OwnedNavigationBuilder<TOwner, DoorCode> code)
+        where TOwner : class
+    {
+        code.Property(c => c.Word).IsRequired().HasMaxLength(DoorCode.WordMaxLength);
+        code.Property(c => c.Pin).IsRequired().HasMaxLength(DoorCode.PinLength);
+        code.Property(c => c.WrongPins).IsRequired();
     }
 
     /// <summary>Courier name length (a person's full name).</summary>

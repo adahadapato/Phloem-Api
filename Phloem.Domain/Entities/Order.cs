@@ -185,6 +185,24 @@ public class Order : Entity<Guid>
     /// <summary>The photo and handover details recorded on delivery; null until delivered.</summary>
     public ProofOfDelivery? DeliveryProof { get; private set; }
 
+    /// <summary>Door safety: the door word both apps show and the customer's handover PIN; made when it goes out for
+    /// delivery (null for deliveries sent out before door safety).</summary>
+    public DoorCode? DoorCode { get; private set; }
+
+    /// <summary>
+    /// Door safety: checks the handover PIN the courier typed (required in person). A wrong PIN is counted even
+    /// though the delivery fails, so the caller saves after a <see cref="DeliveryErrors.WrongPin"/>.
+    /// </summary>
+    /// <param name="pin">What the courier typed, or null.</param>
+    /// <param name="handover">How it's handed over.</param>
+    /// <returns>True = PIN confirmed, false = no PIN (allowed); or a PIN error.</returns>
+    public Result<bool> CheckHandoverPin(string? pin, HandoverMethod handover)
+    {
+        var (result, updated) = DoorCode.CheckPin(DoorCode, pin, handover);
+        if (updated is not null) DoorCode = updated;
+        return result;
+    }
+
     /// <summary>
     /// What Phloem kept from the dishes, worked out when the order was delivered (snapshot).
     /// Null until delivered.
@@ -506,6 +524,7 @@ public class Order : Entity<Guid>
         if (moved.IsFailure) return moved;
 
         SetCourier(courierId, courierName, utcNow);
+        DoorCode ??= DoorCode.New();
         Record(OrderEventKind.SentOut, utcNow, by, $"Courier: {CourierName}");
         return Result.Success();
     }

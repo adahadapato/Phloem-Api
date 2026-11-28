@@ -105,7 +105,8 @@ public sealed record ShipmentDetailsDto(
     decimal FreightCharge,
     decimal FragileCharge,
     decimal HomePickupCharge,
-    decimal DoorDeliveryCharge)
+    decimal DoorDeliveryCharge,
+    DoorCheckDto? DoorCheck = null)
 {
     /// <summary>Maps a shipment (with items and timeline).</summary>
     /// <param name="s">The shipment.</param>

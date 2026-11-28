@@ -33,8 +33,13 @@ public sealed class ProofOfDelivery : ValueObject
     }
 
     private ProofOfDelivery(string photoPath, HandoverMethod handover, string? receivedBy, string? note,
-                            Guid courierId, DateTime capturedAtUtc)
+                            Guid courierId, DateTime capturedAtUtc, bool pinConfirmed, double? latitude,
+                            double? longitude, double? accuracyMeters)
     {
+        PinConfirmed = pinConfirmed;
+        Latitude = latitude;
+        Longitude = longitude;
+        AccuracyMeters = accuracyMeters;
         PhotoPath = photoPath;
         Handover = handover;
         ReceivedBy = receivedBy;
@@ -61,6 +66,21 @@ public sealed class ProofOfDelivery : ValueObject
     /// <summary>When the courier confirmed the delivery.</summary>
     public DateTime CapturedAtUtc { get; }
 
+    /// <summary>True when the courier typed the customer's handover PIN correctly (door safety).</summary>
+    public bool PinConfirmed { get; }
+
+    /// <summary>Where the courier's phone was at hand-over (staff only, for disputes); null when not shared.</summary>
+    public double? Latitude { get; }
+
+    /// <summary>See <see cref="Latitude"/>.</summary>
+    public double? Longitude { get; }
+
+    /// <summary>How precise the location was, in metres; null when not known.</summary>
+    public double? AccuracyMeters { get; }
+
+    /// <summary>True when a location was recorded.</summary>
+    public bool HasLocation => Latitude is not null && Longitude is not null;
+
     /// <summary>Checks and tidies what the courier entered (blank text becomes null).</summary>
     /// <param name="photoPath">Where the processed photo was saved (private container).</param>
     /// <param name="handover">How it was handed over.</param>
@@ -68,11 +88,17 @@ public sealed class ProofOfDelivery : ValueObject
     /// <param name="note">An optional note.</param>
     /// <param name="courierId">The courier.</param>
     /// <param name="utcNow">The current time.</param>
+    /// <param name="pinConfirmed">The customer's handover PIN was typed correctly.</param>
+    /// <param name="latitude">The phone's location at hand-over (with <paramref name="longitude"/>), or null.</param>
+    /// <param name="longitude">See <paramref name="latitude"/>.</param>
+    /// <param name="accuracyMeters">How precise, in metres, or null.</param>
     /// <returns>The proof; or <see cref="DeliveryErrors.SayWhichNeighbour"/>.</returns>
     /// <exception cref="ArgumentException">Blank photo path or empty courier Id.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Unknown handover method, or text too long.</exception>
     public static Result<ProofOfDelivery> Create(string photoPath, HandoverMethod handover, string? receivedBy,
-                                                 string? note, Guid courierId, DateTime utcNow)
+                                                 string? note, Guid courierId, DateTime utcNow,
+                                                 bool pinConfirmed = false, double? latitude = null,
+                                                 double? longitude = null, double? accuracyMeters = null)
     {
         // Programmer mistakes → throw (the validator and handler guarantee these)
         ArgumentException.ThrowIfNullOrWhiteSpace(photoPath);
@@ -90,13 +116,21 @@ public sealed class ProofOfDelivery : ValueObject
         // Business rule → return an error
         if (handover == HandoverMethod.Neighbour && who is null) return DeliveryErrors.SayWhichNeighbour;
 
-        return new ProofOfDelivery(path, handover, who, text, courierId, utcNow);
+        // A location is kept only when it's complete and makes sense (the validator explains bad input)
+        var hasPlace = latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180;
+        var accuracy = hasPlace && accuracyMeters is >= 0 and < 1_000_000 ? accuracyMeters : null;
+
+        return new ProofOfDelivery(path, handover, who, text, courierId, utcNow, pinConfirmed,
+                                   hasPlace ? latitude : null, hasPlace ? longitude : null, accuracy);
     }
 
     /// <summary>
-    /// A short line for timelines and emails: "Left at the front door", "Left with a neighbour (No. 14)".
+    /// A short line for timelines and emails: "Left at the front door", "Left with a neighbour (No. 14)",
+    /// "Handed to Ama (PIN confirmed)".
     /// </summary>
-    public string Describe() => Handover switch
+    public string Describe() => DescribeHandover() + (PinConfirmed ? " (PIN confirmed)" : "");
+
+    private string DescribeHandover() => Handover switch
     {
         HandoverMethod.InPerson => ReceivedBy is null ? "Handed over in person" : $"Handed to {ReceivedBy}",
         HandoverMethod.FrontDoor => "Left at the front door",
@@ -115,5 +149,9 @@ public sealed class ProofOfDelivery : ValueObject
         yield return Note;
         yield return CourierId;
         yield return CapturedAtUtc;
+        yield return PinConfirmed;
+        yield return Latitude;
+        yield return Longitude;
+        yield return AccuracyMeters;
     }
 }

@@ -110,5 +110,8 @@ public enum StaffAction
     CourierApproved = 34,
 
     /// <summary>Rejected a courier registration (they see the reason).</summary>
-    CourierRejected = 35
+    CourierRejected = 35,
+
+    /// <summary>Dealt with a "This isn't my courier" alert.</summary>
+    CourierConcernClosed = 36
 }

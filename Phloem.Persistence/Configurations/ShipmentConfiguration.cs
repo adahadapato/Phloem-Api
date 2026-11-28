@@ -111,6 +111,7 @@ public sealed class ShipmentConfiguration : EntityConfiguration<Shipment>
         builder.Property(s => s.CourierName).HasMaxLength(ProofOfDeliveryMapping.CourierNameMaxLength);
         builder.Property(s => s.CourierAssignedAtUtc);
         builder.OwnsOne(s => s.DeliveryProof, proof => proof.MapProofOfDelivery());
+        builder.OwnsOne(s => s.DoorCode, code => code.MapDoorCode());
 
         // ---------- Boxes, items & timeline ----------
         builder.HasMany(s => s.Boxes)

@@ -22,6 +22,7 @@ public sealed class GetOrderQueryHandler(
     IAccountService accounts,
     DeliveryPhotos photos,
     OrderTimeline timeline,
+    DoorSafety doorSafety,
     TimeProvider time)
     : IRequestHandler<GetOrderQuery, Result<OrderDetailsDto>>
 {
@@ -81,6 +82,11 @@ public sealed class GetOrderQueryHandler(
         var proof = await photos.ToDtoAsync(order.DeliveryProof, order.CourierName, ct);
         var steps = await timeline.BuildAsync(order, forStaff: false, ct);
 
+        // Door safety: only the customer, only while it's on its way
+        var doorCheck = isCustomer && order.Status == OrderStatus.OutForDelivery
+            ? await doorSafety.BuildAsync(order.CourierId, order.DoorCode, order.DeliveryCountry, ct)
+            : null;
+
         return new OrderDetailsDto(
             order.OrderNumber,
             order.VendorName,
@@ -109,6 +115,7 @@ public sealed class GetOrderQueryHandler(
             order.CourierName,
             proof,
             CanMarkDelivered: order.Status == OrderStatus.OutForDelivery && order.CourierId == userId,
-            Timeline: steps);
+            Timeline: steps,
+            DoorCheck: doorCheck);
     }
 }

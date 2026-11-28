@@ -81,7 +81,9 @@ public sealed class GetMyDeliveriesQueryHandler(
             o.DeliveryWindow,
             o.CourierAssignedAtUtc,
             o.DeliveredAtUtc,
-            o.DeliveryProof?.Describe()));
+            o.DeliveryProof?.Describe(),
+            o.DoorCode?.Word,
+            o.DoorCode is not null));
     }
 
     /// <summary>Parcel cards: everything is on the shipment already.</summary>
@@ -104,6 +106,8 @@ public sealed class GetMyDeliveriesQueryHandler(
             null,
             s.CourierAssignedAtUtc,
             s.DeliveredAtUtc,
-            s.DeliveryProof?.Describe());
+            s.DeliveryProof?.Describe(),
+            s.DoorCode?.Word,
+            s.DoorCode is not null);
     }
 }

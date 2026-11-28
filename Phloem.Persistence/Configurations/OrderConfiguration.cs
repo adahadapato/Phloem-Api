@@ -78,6 +78,7 @@ public sealed class OrderConfiguration : EntityConfiguration<Order>
         builder.Property(o => o.CourierName).HasMaxLength(ProofOfDeliveryMapping.CourierNameMaxLength);
         builder.Property(o => o.CourierAssignedAtUtc);
         builder.OwnsOne(o => o.DeliveryProof, proof => proof.MapProofOfDelivery());
+        builder.OwnsOne(o => o.DoorCode, code => code.MapDoorCode());
 
         // ---------- Lines ----------
         builder.HasMany(o => o.Lines)

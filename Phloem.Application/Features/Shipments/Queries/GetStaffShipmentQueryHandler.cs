@@ -35,7 +35,7 @@ public sealed class GetStaffShipmentQueryHandler(ICurrentUser currentUser, IShip
         }
 
         var route = await routes.GetByIdAsync(shipment.ShipmentRouteId, ct);
-        var proof = await photos.ToDtoAsync(shipment.DeliveryProof, shipment.CourierName, ct);
+        var proof = await photos.ToDtoAsync(shipment.DeliveryProof, shipment.CourierName, ct, forStaff: true);
         return ShipmentDetailsDto.From(shipment, route, proof);
     }
 }

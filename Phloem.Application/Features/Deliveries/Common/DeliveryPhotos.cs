@@ -46,12 +46,17 @@ public sealed class DeliveryPhotos(IImageProcessor images, IFileStorage storage,
     /// <param name="proof">The stored proof.</param>
     /// <param name="courierName">Who delivered it.</param>
     /// <param name="ct">Cancels the call.</param>
-    public async Task<DeliveryProofDto?> ToDtoAsync(ProofOfDelivery? proof, string? courierName, CancellationToken ct)
+    /// <param name="forStaff">True on staff pages: includes where the courier's phone was at hand-over (customers and
+    /// shops never see it).</param>
+    public async Task<DeliveryProofDto?> ToDtoAsync(ProofOfDelivery? proof, string? courierName, CancellationToken ct,
+                                                    bool forStaff = false)
     {
         if (proof is null) return null;
 
         var link = await storage.GetTemporaryUrlAsync(proof.PhotoPath, LinkLifetime, ct);
         return new DeliveryProofDto(link.ToString(), proof.Handover, proof.Describe(), proof.ReceivedBy, proof.Note,
-                                    courierName, proof.CapturedAtUtc);
+                                    courierName, proof.CapturedAtUtc, proof.PinConfirmed,
+                                    forStaff ? proof.Latitude : null, forStaff ? proof.Longitude : null,
+                                    forStaff ? proof.AccuracyMeters : null);
     }
 }

@@ -12,6 +12,10 @@ namespace Phloem.Application.Features.Deliveries.Dtos;
 /// <param name="Note">The courier's note, if any.</param>
 /// <param name="CourierName">Who delivered it.</param>
 /// <param name="DeliveredAt">When (UTC).</param>
+/// <param name="PinConfirmed">The courier typed the customer's handover PIN correctly.</param>
+/// <param name="Latitude">Where the courier's phone was (STAFF views only; null for customers and when not shared).</param>
+/// <param name="Longitude">See Latitude.</param>
+/// <param name="AccuracyMeters">How precise, in metres.</param>
 public sealed record DeliveryProofDto(
     string PhotoUrl,
     HandoverMethod Handover,
@@ -19,4 +23,8 @@ public sealed record DeliveryProofDto(
     string? ReceivedBy,
     string? Note,
     string? CourierName,
-    DateTime DeliveredAt);
+    DateTime DeliveredAt,
+    bool PinConfirmed = false,
+    double? Latitude = null,
+    double? Longitude = null,
+    double? AccuracyMeters = null);

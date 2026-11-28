@@ -63,6 +63,7 @@ namespace Phloem.Application
             services.AddScoped<VehicleChecker>();
             services.AddScoped<CourierDocumentFiles>();
             services.AddScoped<CourierEmails>();
+            services.AddScoped<DoorSafety>();
 
             // 2d. Two-person approval: what's being applied, the approval emails, blocking a shop
             services.AddScoped<ApprovalContext>();

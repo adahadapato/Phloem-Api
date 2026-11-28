@@ -407,6 +407,75 @@ namespace Phloem.Persistence.Migrations
                     b.ToTable("ContactMessages", (string)null);
                 });
 
+            modelBuilder.Entity("Phloem.Domain.Entities.CourierConcern", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Country")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("CourierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CourierName")
+                        .HasMaxLength(101)
+                        .HasColumnType("nvarchar(101)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RaisedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RaisedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("StaffNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference");
+
+                    b.HasIndex("IsClosed", "Country", "RaisedAtUtc");
+
+                    b.ToTable("CourierConcerns", (string)null);
+                });
+
             modelBuilder.Entity("Phloem.Domain.Entities.CourierDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3327,6 +3396,9 @@ namespace Phloem.Persistence.Migrations
                             b1.Property<Guid>("OrderId")
                                 .HasColumnType("uniqueidentifier");
 
+                            b1.Property<double?>("AccuracyMeters")
+                                .HasColumnType("float");
+
                             b1.Property<DateTime>("CapturedAtUtc")
                                 .HasColumnType("datetime2");
 
@@ -3336,6 +3408,12 @@ namespace Phloem.Persistence.Migrations
                             b1.Property<int>("Handover")
                                 .HasColumnType("int");
 
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("float");
+
                             b1.Property<string>("Note")
                                 .HasMaxLength(300)
                                 .HasColumnType("nvarchar(300)");
@@ -3344,6 +3422,11 @@ namespace Phloem.Persistence.Migrations
                                 .IsRequired()
                                 .HasMaxLength(300)
                                 .HasColumnType("nvarchar(300)");
+
+                            b1.Property<bool>("PinConfirmed")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bit")
+                                .HasDefaultValue(false);
 
                             b1.Property<string>("ReceivedBy")
                                 .HasMaxLength(100)
@@ -3357,9 +3440,37 @@ namespace Phloem.Persistence.Migrations
                                 .HasForeignKey("OrderId");
                         });
 
+                    b.OwnsOne("Phloem.Domain.ValueObjects.DoorCode", "DoorCode", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Pin")
+                                .IsRequired()
+                                .HasMaxLength(4)
+                                .HasColumnType("nvarchar(4)");
+
+                            b1.Property<string>("Word")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.Property<int>("WrongPins")
+                                .HasColumnType("int");
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("Orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId");
+                        });
+
                     b.Navigation("Customer");
 
                     b.Navigation("DeliveryProof");
+
+                    b.Navigation("DoorCode");
                 });
 
             modelBuilder.Entity("Phloem.Domain.Entities.OrderEvent", b =>
@@ -3427,6 +3538,9 @@ namespace Phloem.Persistence.Migrations
                             b1.Property<Guid>("ShipmentId")
                                 .HasColumnType("uniqueidentifier");
 
+                            b1.Property<double?>("AccuracyMeters")
+                                .HasColumnType("float");
+
                             b1.Property<DateTime>("CapturedAtUtc")
                                 .HasColumnType("datetime2");
 
@@ -3436,6 +3550,12 @@ namespace Phloem.Persistence.Migrations
                             b1.Property<int>("Handover")
                                 .HasColumnType("int");
 
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("float");
+
                             b1.Property<string>("Note")
                                 .HasMaxLength(300)
                                 .HasColumnType("nvarchar(300)");
@@ -3444,6 +3564,11 @@ namespace Phloem.Persistence.Migrations
                                 .IsRequired()
                                 .HasMaxLength(300)
                                 .HasColumnType("nvarchar(300)");
+
+                            b1.Property<bool>("PinConfirmed")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bit")
+                                .HasDefaultValue(false);
 
                             b1.Property<string>("ReceivedBy")
                                 .HasMaxLength(100)
@@ -3457,7 +3582,35 @@ namespace Phloem.Persistence.Migrations
                                 .HasForeignKey("ShipmentId");
                         });
 
+                    b.OwnsOne("Phloem.Domain.ValueObjects.DoorCode", "DoorCode", b1 =>
+                        {
+                            b1.Property<Guid>("ShipmentId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Pin")
+                                .IsRequired()
+                                .HasMaxLength(4)
+                                .HasColumnType("nvarchar(4)");
+
+                            b1.Property<string>("Word")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.Property<int>("WrongPins")
+                                .HasColumnType("int");
+
+                            b1.HasKey("ShipmentId");
+
+                            b1.ToTable("Shipments");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ShipmentId");
+                        });
+
                     b.Navigation("DeliveryProof");
+
+                    b.Navigation("DoorCode");
 
                     b.Navigation("Sender");
                 });

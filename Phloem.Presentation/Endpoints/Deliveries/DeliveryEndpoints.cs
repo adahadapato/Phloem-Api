@@ -25,7 +25,9 @@ namespace Phloem.Presentation.Endpoints.Deliveries;
 /// <para>The seller's own courier list and "Send out" / "Change courier" are with the shop orders
 /// (<c>/api/shops/mine/…</c>); parcel "Out for delivery" / "Change courier" are with the staff shipments.</para>
 /// <para>"Delivered" is a multipart form: <c>photo</c> (file, required), <c>handover</c> (InPerson, FrontDoor,
-/// Neighbour, SafePlace or Reception), <c>receivedBy</c> (required for Neighbour) and <c>note</c>.</para>
+/// Neighbour, SafePlace or Reception), <c>receivedBy</c> (required for Neighbour), <c>note</c>, and for door safety
+/// <c>handoverPin</c> (the customer's 4 digits; required in person) and <c>latitude</c> / <c>longitude</c> /
+/// <c>accuracy</c> (the phone's location, staff only; optional).</para>
 /// </remarks>
 public static class DeliveryEndpoints
 {
@@ -55,12 +57,15 @@ public static class DeliveryEndpoints
 
         deliveries.MapPost("/orders/{orderNumber}/delivered",
                 async (string orderNumber, IFormFile? photo, [FromForm] HandoverMethod? handover,
-                       [FromForm] string? receivedBy, [FromForm] string? note, ISender sender, CancellationToken ct) =>
+                       [FromForm] string? receivedBy, [FromForm] string? note, [FromForm] string? handoverPin,
+                       [FromForm] double? latitude, [FromForm] double? longitude, [FromForm] double? accuracy,
+                       ISender sender, CancellationToken ct) =>
                 {
                     // Missing photo / handover reach the validator, which explains them field by field
                     await using var content = photo?.OpenReadStream() ?? Stream.Null;
                     var command = new MarkOrderDeliveredCommand(orderNumber, content, photo?.Length ?? 0,
-                                                                handover ?? default, receivedBy, note);
+                                                                handover ?? default, receivedBy, note, handoverPin,
+                                                                latitude, longitude, accuracy);
                     return (await sender.Send(command, ct)).ToHttp();
                 })
             .WithName("MarkOrderDelivered")
@@ -74,12 +79,15 @@ public static class DeliveryEndpoints
 
         deliveries.MapPost("/parcels/{trackingNumber}/delivered",
                 async (string trackingNumber, IFormFile? photo, [FromForm] HandoverMethod? handover,
-                       [FromForm] string? receivedBy, [FromForm] string? note, ISender sender, CancellationToken ct) =>
+                       [FromForm] string? receivedBy, [FromForm] string? note, [FromForm] string? handoverPin,
+                       [FromForm] double? latitude, [FromForm] double? longitude, [FromForm] double? accuracy,
+                       ISender sender, CancellationToken ct) =>
                 {
                     // Missing photo / handover reach the validator, which explains them field by field
                     await using var content = photo?.OpenReadStream() ?? Stream.Null;
                     var command = new MarkShipmentDeliveredCommand(trackingNumber, content, photo?.Length ?? 0,
-                                                                   handover ?? default, receivedBy, note);
+                                                                   handover ?? default, receivedBy, note, handoverPin,
+                                                                   latitude, longitude, accuracy);
                     return (await sender.Send(command, ct)).ToHttp();
                 })
             .WithName("MarkParcelDelivered")

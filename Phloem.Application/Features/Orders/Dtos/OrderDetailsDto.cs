@@ -64,4 +64,5 @@ public sealed record OrderDetailsDto(
     string? CourierName,
     DeliveryProofDto? DeliveryProof,
     bool CanMarkDelivered,
-    IReadOnlyList<OrderEventDto>? Timeline = null);
+    IReadOnlyList<OrderEventDto>? Timeline = null,
+    DoorCheckDto? DoorCheck = null);

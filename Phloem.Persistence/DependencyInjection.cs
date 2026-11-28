@@ -172,6 +172,7 @@ public static class DependencyInjection
         // 5i. Courier registration
         services.AddScoped<ICourierVehicleRepository, CourierVehicleRepository>();
         services.AddScoped<ICourierRegistrationRepository, CourierRegistrationRepository>();
+        services.AddScoped<ICourierConcernRepository, CourierConcernRepository>();
 
         return services;
     }

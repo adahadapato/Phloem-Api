@@ -114,6 +114,9 @@ public sealed class PhloemDbContext(DbContextOptions<PhloemDbContext> options)
     /// <summary>Courier registrations (with their documents).</summary>
     public DbSet<CourierRegistration> CourierRegistrations => Set<CourierRegistration>();
 
+    /// <summary>"This isn't my courier" alerts.</summary>
+    public DbSet<CourierConcern> CourierConcerns => Set<CourierConcern>();
+
     /// <summary>Identity's tables first, then every configuration in this assembly.</summary>
     /// <param name="builder">The model builder.</param>
     protected override void OnModelCreating(ModelBuilder builder)

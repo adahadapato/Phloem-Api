@@ -14,10 +14,18 @@ namespace Phloem.Application.Features.Shipments.Commands;
 /// <param name="Handover">How it was handed over.</param>
 /// <param name="ReceivedBy">Who took it; required when left with a neighbour.</param>
 /// <param name="Note">An optional note for the sender.</param>
+/// <param name="HandoverPin">The customer's 4-digit handover PIN (required when handed over in person).</param>
+/// <param name="Latitude">The phone's location at hand-over, if shared (staff only).</param>
+/// <param name="Longitude">See Latitude.</param>
+/// <param name="AccuracyMeters">How precise, in metres.</param>
 public sealed record MarkShipmentDeliveredCommand(
     string TrackingNumber,
     Stream Photo,
     long PhotoSizeBytes,
     HandoverMethod Handover,
     string? ReceivedBy,
-    string? Note) : IRequest<Result>;
+    string? Note,
+    string? HandoverPin = null,
+    double? Latitude = null,
+    double? Longitude = null,
+    double? AccuracyMeters = null) : IRequest<Result>;
