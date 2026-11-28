@@ -101,5 +101,14 @@ public enum StaffAction
     CourierVehicleApproved = 31,
 
     /// <summary>Rejected a courier's vehicle (the courier sees the reason).</summary>
-    CourierVehicleRejected = 32
+    CourierVehicleRejected = 32,
+
+    /// <summary>Opened a courier registration (ID documents, numbers, photo).</summary>
+    CourierRegistrationViewed = 33,
+
+    /// <summary>Approved a courier (they get the Courier role).</summary>
+    CourierApproved = 34,
+
+    /// <summary>Rejected a courier registration (they see the reason).</summary>
+    CourierRejected = 35
 }

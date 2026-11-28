@@ -13,7 +13,7 @@ public sealed class DocumentFile : ValueObject
 
     /// <summary>PDF, JPEG or PNG.</summary>
     public static readonly IReadOnlyList<string> AllowedContentTypes =
-        ["application/pdf", "image/jpeg", "image/png"];
+        ["application/pdf", "image/jpeg", "image/png", "image/webp"];   // WebP: courier documents photographed in the app (processed, metadata removed)
 
     /// <summary>Shown when the format isn't allowed.</summary>
     public const string InvalidFormatMessage = "Please upload a PDF, JPEG or PNG file.";

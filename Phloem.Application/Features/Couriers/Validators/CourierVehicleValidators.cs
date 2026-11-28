@@ -43,3 +43,40 @@ public sealed class GetCourierVehiclesQueryValidator : AbstractValidator<GetCour
     /// <summary>The status must be real when given.</summary>
     public GetCourierVehiclesQueryValidator() => RuleFor(x => x.Status).IsInEnum();
 }
+
+/// <summary>Input checks for <see cref="UploadMyCourierDocumentCommand"/> (the file's real type and the number's
+/// format are checked in the handler and the Domain).</summary>
+public sealed class UploadMyCourierDocumentCommandValidator : AbstractValidator<UploadMyCourierDocumentCommand>
+{
+    /// <summary>A known document, a file of at most 10 MB, a short number.</summary>
+    public UploadMyCourierDocumentCommandValidator()
+    {
+        RuleFor(x => x.Type).IsInEnum().WithMessage("Please choose which document this is.");
+        RuleFor(x => x.SizeBytes)
+            .GreaterThan(0).WithMessage("Please take a photo of the document, or choose a file.")
+            .LessThanOrEqualTo(Phloem.Domain.ValueObjects.DocumentFile.MaxFileSizeBytes)
+            .WithMessage(Phloem.Domain.ValueObjects.DocumentFile.TooLargeMessage);
+        RuleFor(x => x.Number).MaximumLength(40).WithMessage("That number is too long.");
+    }
+}
+
+/// <summary>Input checks for <see cref="DecideCourierRegistrationCommand"/>.</summary>
+public sealed class DecideCourierRegistrationCommandValidator : AbstractValidator<DecideCourierRegistrationCommand>
+{
+    /// <summary>A reason to reject (the person sees it), kept short; real document types.</summary>
+    public DecideCourierRegistrationCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Note).NotEmpty().When(x => !x.Approve)
+                            .WithMessage("Please say why, so the person knows what to fix.");
+        RuleFor(x => x.Note).MaximumLength(CourierRegistration.NoteMaxLength);
+        RuleForEach(x => x.RedoDocuments).IsInEnum();
+    }
+}
+
+/// <summary>Input checks for <see cref="GetCourierRegistrationsQuery"/>.</summary>
+public sealed class GetCourierRegistrationsQueryValidator : AbstractValidator<GetCourierRegistrationsQuery>
+{
+    /// <summary>The status must be real when given.</summary>
+    public GetCourierRegistrationsQueryValidator() => RuleFor(x => x.Status).IsInEnum();
+}

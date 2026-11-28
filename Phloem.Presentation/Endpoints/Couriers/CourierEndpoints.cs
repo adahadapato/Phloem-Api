@@ -13,13 +13,17 @@ using Phloem.Presentation.Settings.RateLimiting;
 namespace Phloem.Presentation.Endpoints.Couriers;
 
 /// <summary>
-/// Courier registration (first part: vehicle details):
+/// Courier registration:
 /// <list type="bullet">
 ///   <item><description><b>The courier</b> (<c>/api/couriers/me/vehicle</c>, any signed-in person, because this is how
 ///   someone becomes a courier): see their details, or send new ones with two live-camera photos. The AI looks at the
 ///   photos at once; the answer comes back with hints the courier can fix.</description></item>
-///   <item><description><b>Staff</b> (<c>/api/admin/couriers/vehicles</c>, permission <c>couriers.manage</c>, the
-///   person's countries): the list with the AI's finding, one vehicle with photos (audited), approve / reject.</description></item>
+///   <item><description><b>The person's registration</b> (<c>/api/couriers/me/registration</c>,
+///   <c>/api/couriers/me/documents</c>): documents for their country and vehicle (passport photo, NIN / Ghana Card /
+///   photo ID, driving licence), then send it to staff.</description></item>
+///   <item><description><b>Staff</b> (<c>/api/admin/couriers/registrations</c> and <c>/vehicles</c>, permission
+///   <c>couriers.manage</c>, the person's countries): lists, details (audited), approve (gives the Courier role) or
+///   reject with a reason.</description></item>
 /// </list>
 /// </summary>
 /// <remarks>"Send" is a multipart form: <c>mobility</c> (OnFoot, Bicycle, EBike, Motorbike, Keke, Car, Van),
@@ -35,6 +39,7 @@ public static class CourierEndpoints
     {
         MapCourier(api);
         MapStaff(api);
+        MapStaffRegistrations(api);
         return api;
     }
 
@@ -78,6 +83,37 @@ public static class CourierEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(RateLimitingSetup.CourierVehiclePolicy)
             .DisableAntiforgery();   // JWT API: no cookies, so no cross-site form risk
+
+        mine.MapGet("/registration", async (ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetMyCourierRegistrationQuery(), ct)).ToHttp())
+            .WithName("GetMyCourierRegistration")
+            .WithSummary("Become a courier: my vehicle, the documents my country and vehicle need, and where it stands")
+            .Produces<MyCourierRegistrationDto>();
+
+        mine.MapPost("/documents",
+                async ([FromForm] CourierDocumentType? type, [FromForm] string? number, IFormFile? file,
+                       ISender sender, CancellationToken ct) =>
+                {
+                    await using var content = file?.OpenReadStream() ?? Stream.Null;
+                    var command = new UploadMyCourierDocumentCommand(type ?? default, number, content, file?.FileName,
+                                                                     file?.Length ?? 0);
+                    return (await sender.Send(command, ct)).ToHttp();
+                })
+            .WithName("UploadMyCourierDocument")
+            .WithSummary("Give one document (photo or PDF, max 10 MB) with its number; replaces the same type")
+            .Accepts<IFormFile>("multipart/form-data")
+            .Produces<MyCourierRegistrationDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .DisableAntiforgery();
+
+        mine.MapPost("/registration/submit", async (ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SubmitMyCourierRegistrationCommand(), ct)).ToHttp())
+            .WithName("SubmitMyCourierRegistration")
+            .WithSummary("Send my registration to Phloem staff (vehicle + every document needed, 18+)")
+            .Produces<MyCourierRegistrationDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     // ═════════════════════════════ B. Staff ═════════════════════════════
@@ -126,6 +162,64 @@ public static class CourierEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
+
+    // ═════════════════════════════ C. Staff: registrations ═════════════════════════════
+
+    private static void MapStaffRegistrations(IEndpointRouteBuilder api)
+    {
+        var registrations = api.MapGroup("/admin/couriers/registrations")
+                               .WithTags("Admin: Couriers")
+                               .RequirePermission(Permissions.Couriers.Manage, CountryRule.RecordCountry);
+
+        registrations.MapGet("/", async ([AsParameters] GetCourierRegistrationsQuery query, ISender sender,
+                                         CancellationToken ct) =>
+                (await sender.Send(query, ct)).ToHttp())
+            .WithName("GetCourierRegistrations")
+            .WithSummary("Registrations: waiting ones (default) oldest first, or status=Approved / Rejected / Draft")
+            .Produces<PagedResult<CourierRegistrationSummaryDto>>()
+            .ProducesValidationProblem();
+
+        registrations.MapGet("/count", async (ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetCourierRegistrationCountQuery(), ct)).ToHttp())
+            .WithName("GetCourierRegistrationCount")
+            .WithSummary("How many registrations wait for staff (the number in the menu)")
+            .Produces<int>();
+
+        registrations.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetCourierRegistrationQuery(id), ct)).ToHttp())
+            .WithName("GetCourierRegistration")
+            .WithSummary("One registration: person, vehicle + AI check, documents (10-minute links), problems (audited)")
+            .Produces<CourierRegistrationDetailsDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        registrations.MapPost("/{id:guid}/approve", async (Guid id, DecisionRequest? body, ISender sender,
+                                                           CancellationToken ct) =>
+                (await sender.Send(new DecideCourierRegistrationCommand(id, true, body?.Note, null, false), ct)).ToHttp())
+            .WithName("ApproveCourierRegistration")
+            .WithSummary("Approve: the person gets the Courier role; their waiting vehicle is approved too")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        registrations.MapPost("/{id:guid}/reject", async (Guid id, RejectRegistrationRequest body, ISender sender,
+                                                          CancellationToken ct) =>
+                (await sender.Send(new DecideCourierRegistrationCommand(id, false, body.Note, body.RedoDocuments,
+                                                                        body.RedoVehicle), ct)).ToHttp())
+            .WithName("RejectCourierRegistration")
+            .WithSummary("Reject with a reason the person sees, marking the documents (and vehicle) to give again")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>Body of reject (registration).</summary>
+    /// <param name="Note">Why (the person sees it).</param>
+    /// <param name="RedoDocuments">Documents to give again.</param>
+    /// <param name="RedoVehicle">The vehicle details must be sent again too.</param>
+    public sealed record RejectRegistrationRequest(string? Note, IReadOnlyList<CourierDocumentType>? RedoDocuments,
+                                                   bool RedoVehicle);
 
     /// <summary>Body of approve / reject.</summary>
     /// <param name="Note">Why (required to reject: the courier sees it); optional when approving.</param>

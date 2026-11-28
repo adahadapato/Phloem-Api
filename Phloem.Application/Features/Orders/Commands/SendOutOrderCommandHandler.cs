@@ -64,13 +64,17 @@ internal static class ShopCourier
     /// <param name="couriers">The courier directory.</param>
     /// <param name="profiles">Profiles (for the seller's own name).</param>
     /// <param name="ct">Cancels the database calls.</param>
-    /// <returns>Id and name; or a <see cref="DeliveryErrors"/> error.</returns>
+    /// <returns>Id and name; or a <see cref="DeliveryErrors"/> error, or <see cref="CourierErrors.SellerNotApprovedCourier"/>
+    /// when the seller delivers themselves without an approved courier registration.</returns>
     public static async Task<Result<(Guid Id, string Name)>> ResolveAsync(
         Guid? courierId, Guid sellerId, Country country, CourierDirectory couriers, IUserProfileRepository profiles,
         CancellationToken ct)
     {
         if (courierId is null || courierId == sellerId)
         {
+            // Same checks for every courier: a seller delivers their own orders only once approved as a courier
+            if (!await couriers.IsApprovedCourierAsync(sellerId, ct)) return CourierErrors.SellerNotApprovedCourier;
+
             var names = await profiles.GetFullNamesAsync([sellerId], ct);
             return Result<(Guid Id, string Name)>.Success((sellerId, names.GetValueOrDefault(sellerId, "The shop")));
         }

@@ -91,23 +91,13 @@ public sealed class GetCourierVehicleQueryHandler(
         var v = await vehicles.GetByIdAsync(query.Id, ct);
         if (v is null || !currentUser.CoversCountry(v.Country)) return CourierErrors.VehicleNotFound;
 
-        var ids = new[] { v.UserId, v.PhotoAlsoUsedBy, v.RegistrationAlsoUsedBy, v.DecidedBy }
-                  .OfType<Guid>().Distinct().ToList();
-        var names = await profiles.GetFullNamesAsync(ids, ct);
-        string? Name(Guid? id) => id is { } x ? names.GetValueOrDefault(x, "Unknown user") : null;
-        PersonRefDto? Person(Guid? id) => id is { } x ? new PersonRefDto(x, Name(x)!) : null;
+        var names = await profiles.GetFullNamesAsync(VehicleMapping.PeopleIn(v).Distinct().ToList(), ct);
+        var details = await VehicleMapping.ToDetailsAsync(v, names, photos, ct);
 
-        var summary = VehicleMapping.ToSummary(v, Name(v.UserId));
         audit.Add(StaffAuditEntry.Create(staffId, StaffAction.CourierVehicleViewed,
-                                         $"Vehicle of {summary.CourierName}: {summary.MobilityName}", v.Country));
+                                         $"Vehicle of {details.Summary.CourierName}: {details.Summary.MobilityName}",
+                                         v.Country));
         await unitOfWork.SaveChangesAsync(ct);
-
-        return new CourierVehicleDetailsDto(
-            summary, v.Make, v.Colour,
-            await photos.LinkAsync(v.FrontPhoto, ct), await photos.LinkAsync(v.SidePhoto, ct),
-            v.AiVehicleType, v.AiPlateText, v.TypeMatches, v.PlateMatches, v.LooksLikeRealPhoto, v.AiReason, v.AiCallId,
-            VehicleWording.ProblemsForStaff(v, Name(v.PhotoAlsoUsedBy), Name(v.RegistrationAlsoUsedBy)),
-            Person(v.PhotoAlsoUsedBy), Person(v.RegistrationAlsoUsedBy),
-            Name(v.DecidedBy), v.DecidedAtUtc, v.StaffNote);
+        return details;
     }
 }

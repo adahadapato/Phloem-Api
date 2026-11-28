@@ -112,4 +112,10 @@ public static class AuthErrors
     /// <summary>Signed in, but this needs a role the user doesn't have.</summary>
     public static readonly Error NotAllowed = Error.Forbidden(
         "Auth.NotAllowed", "You don't have permission to do this.");
+
+    /// <summary>Giving the Courier role by hand (couriers are approved through their registration).</summary>
+    public static readonly Error CourierThroughRegistration = Error.Validation(
+        "Auth.CourierThroughRegistration",
+        "Couriers are approved on Admin → Couriers after checking their documents and vehicle. Ask the person to " +
+        "register in the app (My account → Become a courier).");
 }

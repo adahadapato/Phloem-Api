@@ -111,6 +111,9 @@ public sealed class PhloemDbContext(DbContextOptions<PhloemDbContext> options)
     /// <summary>Couriers' vehicle details (every sending kept; the newest is current).</summary>
     public DbSet<CourierVehicle> CourierVehicles => Set<CourierVehicle>();
 
+    /// <summary>Courier registrations (with their documents).</summary>
+    public DbSet<CourierRegistration> CourierRegistrations => Set<CourierRegistration>();
+
     /// <summary>Identity's tables first, then every configuration in this assembly.</summary>
     /// <param name="builder">The model builder.</param>
     protected override void OnModelCreating(ModelBuilder builder)

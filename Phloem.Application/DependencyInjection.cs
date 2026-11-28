@@ -61,6 +61,8 @@ namespace Phloem.Application
             // 2c-2. Courier registration: vehicle photos (private) and the AI vehicle check
             services.AddScoped<VehiclePhotos>();
             services.AddScoped<VehicleChecker>();
+            services.AddScoped<CourierDocumentFiles>();
+            services.AddScoped<CourierEmails>();
 
             // 2d. Two-person approval: what's being applied, the approval emails, blocking a shop
             services.AddScoped<ApprovalContext>();

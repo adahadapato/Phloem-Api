@@ -62,6 +62,9 @@ public sealed class SetUserRoleCommandHandler(
         {
             if (role == Roles.Admin && profile.IsSuspendedAt(now)) return AuthErrors.CannotMakeSuspendedAdmin;
 
+            // Couriers are approved through their registration (documents, vehicle check), never given the role directly
+            if (role == Roles.Courier) return AuthErrors.CourierThroughRegistration;
+
             var hadIt = await roles.IsInRoleAsync(command.UserId, role, ct);
             var added = await roles.AddToRoleAsync(command.UserId, role, ct);
             if (added.IsFailure || hadIt) return added;
